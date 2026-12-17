@@ -136,9 +136,9 @@ class Window:
 
         left = tk.Frame(inner, bg=S.CARD)
         left.grid(row=0, column=0, sticky="nw", padx=(18, 40), pady=16)
-        S.label(left, "drug", font=(S.BODY, 12, "bold"), fg=S.MUTED).grid(row=0, column=0, sticky="w")
-        S.label(left, "dose mg/day", font=(S.BODY, 12, "bold"), fg=S.MUTED).grid(row=0, column=1)
-        S.label(left, "course days", font=(S.BODY, 12, "bold"), fg=S.MUTED).grid(row=0, column=2)
+        for column, text in enumerate(("drug", "dose mg/day", "course days")):
+            S.label(left, text, font=(S.BODY, 12, "bold"), fg=S.MUTED).grid(
+                row=0, column=column, sticky="w" if column == 0 else "")
 
         for i, drug in enumerate(self.roster, start=1):
             S.label(left, drug["drug"]).grid(row=i, column=0, sticky="w", pady=1)

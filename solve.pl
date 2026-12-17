@@ -124,11 +124,13 @@ assess(Regimen, Phenotypes, Signs, Proposed, Results) :-
 % entered dose is dropped before the search; pooling it with the trial dose would answer
 % "how much more", while the results view presents the number as the drug's own maximum.
 assess_one(Regimen, Phenotypes, Signs, Drug, result(Drug, Verdict, Frontier, Notes)) :-
-    exclude([dose(Drug, _)]>>true, Regimen, Rest),
+    exclude(own_dose(Drug), Regimen, Rest),
     once(verdict(Rest, Phenotypes, Signs, Drug, Verdict, Frontier)),
     notes(Rest, Verdict, Frontier, Base),
     findall(N, superseded_note(Regimen, Drug, N), Extra),
     append(Extra, Base, Notes).
+
+own_dose(Drug, dose(Drug, _)).
 
 superseded_note(Regimen, Drug, Note) :-
     memberchk(dose(Drug, Entered), Regimen),
@@ -152,8 +154,8 @@ verdict(Regimen, Phenotypes, _, Drug, no_safe_dose, []) :-
     \+ ( courses(Cs), member(C, Cs),
          max_dose(Regimen, Phenotypes, C, Drug, _, _) ).
 % Decision 7 checks the regimen at zero proposed dose only. The other half of that rule,
-% "the returned answer sits in flagged territory", cannot fire: admissible/5 rejects a
-% flagged trial, and bisect/8 returns a dose it has verified admissible, so the answer is
+% "the returned answer sits in flagged territory", cannot fire: admissible/6 rejects a
+% flagged trial, and bisect/9 returns a dose it has verified admissible, so the answer is
 % unflagged by construction. Like the bracketing of decision 3, the machinery is correct
 % and in practice only one of its two routes is ever taken — say so in the report rather
 % than implying the model checks something it cannot reach.

@@ -60,7 +60,8 @@ The software design doc states these ten in full, with the reasoning. In short:
    sweep is dropped; that equivalence is reported as a finding.
 3. **`present_only` is handled per class.** Class 7 assumed absent, class 6 from
    mechanism or a sourced anchor, buspirone inert (it is an agonist), pindolol and both
-   releasers bracketed. Every bracket exceeds the 1.75× the model already concedes, so
+   releasers bracketed. Every bracket exceeds the 1.75× the model already concedes
+   (linezolid and methylene blue 2.29×, pindolol 2.78×, both releasers unbounded), so
    classes 5 and 8 always return "cannot assess" — *derived*, not asserted.
 4. **Course is an output**, so the answer is a frontier at 7, 14, 28, 90 days and chronic.
 5. **Per-drug ceilings**, each computed with the other proposed drugs at zero.
@@ -72,8 +73,9 @@ The software design doc states these ten in full, with the reasoning. In short:
 
 ## Corrections made during implementation
 
-Four places where following the specification literally would have produced a wrong or
-unsafe answer. All four are in the source at the point they apply.
+Five places where following the specification literally, or where a silence in it, would
+have produced a wrong or misleading answer. All five are in the source at the point they
+apply.
 
 - **The Hunter criteria were wrong in §5.3** and would have failed to gate two
   presentations that meet them: ocular clonus with diaphoresis, and inducible clonus with
@@ -95,6 +97,14 @@ unsafe answer. All four are in the source at the point they apply.
   accepts `min`/`max`/`abs`. So the interpolation posts a linear constraint over ground
   log-corner values and exponentiates back in Prolog arithmetic. The completeness
   analysis should say this.
+- **A drug both entered and proposed had no rule, and the honest reading is the total.**
+  Neither document contemplates prescribing a drug the patient is already taking. Pooling
+  the entered dose with the trial dose answers "how much *more*", which is arithmetically
+  sound but is presented in the results view as that drug's maximum dose; a prescriber
+  reading 6.3 mg/day for a patient on 30 mg is being told the wrong thing. The entered
+  dose is dropped before the search, so the figure is the maximum *total* daily dose, and
+  a note says the entered dose was replaced. A bracket whose tight end admits no dose at
+  all is likewise reported as unbounded rather than as a number.
 
 ## What the program reproduces, and what it finds
 
