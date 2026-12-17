@@ -1,7 +1,7 @@
 [project]
-name = "cafe-recommender"
+name = "serotonin-expert"
 version = "0.1.0"
-description = "Add your description here"
+description = "A CLP(R) expert system for the maximum safe dose of serotonergic drugs"
 readme = "README.md"
 authors = [
     { name = "Tianxiao Cao", email = "tianxiao_cao@outlook.com" }
@@ -9,4 +9,9 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "pyswip>=0.3.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
 ]
