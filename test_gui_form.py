@@ -2,24 +2,20 @@ import re
 import gui
 
 def test_blank_row_is_not_taken():
-    regimen, errors = gui.parse_regimen({"sertraline": {"dose": "", "course": ""}}, {})
+    regimen, errors = gui.parse_regimen({"sertraline": {"dose": ""}}, {})
     assert regimen == [] and errors == []
 
-def test_dose_without_course_is_included():
-    regimen, errors = gui.parse_regimen({"sertraline": {"dose": "50", "course": ""}}, {})
+def test_a_dose_is_taken():
+    regimen, errors = gui.parse_regimen({"sertraline": {"dose": "50"}}, {})
     assert regimen == [("dose", "sertraline", 50.0)] and errors == []
 
-def test_course_without_dose_is_not_taken():
-    regimen, errors = gui.parse_regimen({"sertraline": {"dose": "", "course": "60"}}, {})
-    assert regimen == [] and errors == []
-
 def test_non_numeric_dose_is_an_error():
-    regimen, errors = gui.parse_regimen({"sertraline": {"dose": "fifty", "course": ""}}, {})
+    regimen, errors = gui.parse_regimen({"sertraline": {"dose": "fifty"}}, {})
     assert regimen == [] and len(errors) == 1 and "Sertraline" in errors[0]
 
 def test_negative_and_zero_doses_are_errors():
     for bad in ("-10", "0"):
-        _, errors = gui.parse_regimen({"sertraline": {"dose": bad, "course": ""}}, {})
+        _, errors = gui.parse_regimen({"sertraline": {"dose": bad}}, {})
         assert len(errors) == 1
 
 def test_present_only_drug_uses_its_checkbox():
@@ -216,5 +212,5 @@ def test_no_rendered_line_uses_model_jargon():
 
 
 def test_a_bad_dose_names_the_drug_as_it_is_written():
-    _, errors = gui.parse_regimen({"venlafaxine_xr": {"dose": "abc", "course": ""}}, {})
+    _, errors = gui.parse_regimen({"venlafaxine_xr": {"dose": "abc"}}, {})
     assert errors == ["Venlafaxine XR: dose must be a number, not 'abc'"]

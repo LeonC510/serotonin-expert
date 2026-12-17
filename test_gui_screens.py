@@ -148,7 +148,7 @@ def test_screen_one_names_its_three_sections(window):
 
 def test_screen_one_capitalises_its_column_headers_and_signs(window):
     texts = heading_texts(window)
-    for header in ("Drug", "Dose mg/day", "Course days", "Spontaneous clonus"):
+    for header in ("Drug", "Dose mg/day", "Spontaneous clonus"):
         assert header in texts, header
 
 
@@ -166,7 +166,8 @@ def test_screen_one_capitalises_the_present_box(window):
 def test_the_drug_table_carries_no_provenance_column(window):
     """The notes belong with the answer, not beside every empty row."""
     texts = " ".join(heading_texts(window))
-    for note in ("Dose and course", "Assumed absent", "MAO inhibition assumed"):
+    for note in ("taken to block MAO", "taken to have no effect",
+                 "blocks about three quarters"):
         assert note not in texts, note
 
 
@@ -192,3 +193,12 @@ def test_a_screen_without_a_subtitle_leaves_no_blank_line(window):
     window.calculate()
     window.root.update()
     assert window.shell.subtitle.winfo_ismapped()          # the results screen has one
+
+
+def test_the_drug_table_asks_only_for_a_dose(window):
+    """A course-so-far column collected a number the chain never reads: the adaptation
+    factor runs on one clock, for the course being asked about, not per drug."""
+    texts = heading_texts(window)
+    assert "Dose mg/day" in texts
+    assert "Course days" not in texts
+    assert set(window.rows["sertraline"]) == {"dose"}

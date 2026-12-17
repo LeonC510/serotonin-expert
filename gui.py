@@ -65,10 +65,12 @@ def capitalised(text):
 def parse_regimen(rows, phenotypes):
     """Form state -> (regimen, errors). Pure; no tkinter, no arithmetic on doses.
 
-    A blank dose means the drug is not taken, whatever the course says. A dose with a
-    blank course is still taken: §6 says the course of an existing drug only confirms
-    steady state, so there is nothing to default. A present_only or unknown drug has no
-    dose field at all, because the program must not accept a dose it cannot convert.
+    A blank dose means the drug is not taken. A present_only or unknown drug has no dose
+    field at all, because the program must not accept a dose it cannot convert.
+
+    No course is asked for: §5.2's adaptation factor runs on a single clock, applied to
+    the whole regimen at the course being asked about, so a per-drug time-so-far has
+    nowhere to enter the chain. Collecting it implied the answer used it.
 
     phenotypes is accepted and deliberately unused: it comes off the same form but is
     not part of a regimen, and taking it here is how that stays visible at the call site.
@@ -185,7 +187,7 @@ class Window:
         # Every screen destroys the last one's widgets, so the form's state cannot live in
         # them: it is held here and each screen is drawn from it. Reading another screen's
         # widgets is what made Back raise TclError on a destroyed entry.
-        self.form = {d["drug"]: {"dose": "", "course": ""} if d["status"] == "dosable"
+        self.form = {d["drug"]: {"dose": ""} if d["status"] == "dosable"
                      else {"present": False} for d in self.roster}
         self.phenotypes = {enzyme: "normal" for enzyme in PHENOTYPES}
         self.signs = {key: False for key, _ in SIGNS}
@@ -202,11 +204,11 @@ class Window:
         left = tk.Frame(inner, bg=S.CARD)
         left.grid(row=0, column=0, sticky="nw", padx=(18, 40), pady=16)
         S.label(left, "Currently present drugs", font=(S.HAND, 17, "bold")).grid(
-            row=0, column=0, columnspan=3, sticky="w")
+            row=0, column=0, columnspan=2, sticky="w")
         S.label(left, "Leave a row blank if the patient is not taking it",
                 font=(S.BODY, 12, "italic"), fg=S.MUTED).grid(
-            row=1, column=0, columnspan=3, sticky="w", pady=(0, 6))
-        for column, text in enumerate(("Drug", "Dose mg/day", "Course days")):
+            row=1, column=0, columnspan=2, sticky="w", pady=(0, 6))
+        for column, text in enumerate(("Drug", "Dose mg/day")):
             S.label(left, text, font=(S.BODY, 12, "bold"), fg=S.MUTED).grid(
                 row=2, column=column, sticky="w" if column == 0 else "")
 
@@ -214,16 +216,14 @@ class Window:
             S.label(left, label(drug["drug"])).grid(row=i, column=0, sticky="w", pady=1)
             held = self.form[drug["drug"]]
             if drug["status"] == "dosable":
-                dose, course = S.entry(left), S.entry(left)
+                dose = S.entry(left)
                 dose.insert(0, held["dose"])
-                course.insert(0, held["course"])
                 dose.grid(row=i, column=1, padx=6, pady=1)
-                course.grid(row=i, column=2, padx=6, pady=1)
-                self.rows[drug["drug"]] = {"dose": dose, "course": course}
+                self.rows[drug["drug"]] = {"dose": dose}
             else:
                 var = tk.BooleanVar(value=held["present"])
                 ttk.Checkbutton(left, text="Present", variable=var).grid(
-                    row=i, column=1, columnspan=2, sticky="w", padx=6)
+                    row=i, column=1, sticky="w", padx=6)
                 self.rows[drug["drug"]] = {"present": var}
 
         right = tk.Frame(inner, bg=S.CARD)

@@ -124,11 +124,11 @@ m_cyp(Name, Phenotypes, Factor) :-
 % Labelling is not decoration: ticking cyproheptadine changes nothing, and a user who
 % cannot see that would reasonably assume it did.
 
-note(citalopram,     "dose and course are both used").
-note(fluoxetine,     "dose and course are both used").
-note(sertraline,     "dose and course are both used").
-note(paroxetine,     "dose and course are both used").
-note(venlafaxine_xr, "dose and course are both used").
+note(citalopram,     "the dose is used as entered").
+note(fluoxetine,     "the dose is used as entered").
+note(sertraline,     "the dose is used as entered").
+note(paroxetine,     "the dose is used as entered").
+note(venlafaxine_xr, "the dose is used as entered").
 
 note(phenelzine,      "taken to block MAO almost completely").
 note(tranylcypromine, "taken to block MAO almost completely").
