@@ -185,7 +185,10 @@ def test_the_genetics_section_is_called_genetics(window):
 
 def test_a_screen_without_a_subtitle_leaves_no_blank_line(window):
     window.root.update()
-    assert not window.shell.subtitle.winfo_ismapped()
+    assert not window.shell.subtitle.winfo_ismapped()      # screen 1
     window.advance()
     window.root.update()
-    assert window.shell.subtitle.winfo_ismapped()   # screen 2 still has one
+    assert not window.shell.subtitle.winfo_ismapped()      # screen 2
+    window.calculate()
+    window.root.update()
+    assert window.shell.subtitle.winfo_ismapped()          # the results screen has one

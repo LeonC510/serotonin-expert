@@ -240,8 +240,7 @@ class Window:
         """Draws screen 2 and reads nothing: the Back button on the results screen calls
         this, by which time screen 1's widgets are long destroyed."""
         self.shell.clear()
-        self.shell.heading("Drugs to prescribe",
-                           "Only these five have a dose-to-exposure mapping")
+        self.shell.heading("Drugs to prescribe", "")
         box = tk.Frame(self.shell.area, bg=S.CARD)
         box.pack(anchor="nw", padx=24, pady=20)
         for drug in self.dosable:
