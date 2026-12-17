@@ -92,6 +92,48 @@ def test_unbounded_bracket_renders_without_crashing():
         "reason": "bracket(mdma,releaser,unbounded)",
         "frontier": [], "notes": []})
     text = "\n".join(lines)
-    assert "mdma" in text and "releaser" in text
+    assert "MDMA" in text and "releaser" in text
     assert "no safe dose at all" in text or "unbounded" in text
     assert "Inf" not in text
+
+
+# --- readable names --------------------------------------------------------------------
+# Prolog atoms must be lower_snake_case; that is syntax, not how a drug is written.
+
+def test_label_expands_underscores():
+    assert gui.label("methylene_blue") == "methylene blue"
+
+
+def test_label_keeps_the_written_form_of_irregular_names():
+    assert gui.label("venlafaxine_xr") == "venlafaxine XR"
+    assert gui.label("st_johns_wort") == "St John's wort"
+    assert gui.label("mdma") == "MDMA"
+
+
+def test_label_capitalises_cyp_enzymes():
+    assert [gui.label(p) for p in gui.PHENOTYPES] == ["CYP2D6", "CYP2C19", "CYP2B6"]
+
+
+def test_label_leaves_an_ordinary_generic_name_alone():
+    assert gui.label("sertraline") == "sertraline"
+
+
+def test_results_block_names_the_drug_readably():
+    lines = gui.format_result({
+        "drug": "venlafaxine_xr", "verdict": "feasible", "reason": None, "notes": [],
+        "frontier": [{"course": "chronic", "mg_per_day": 12.0, "flag": "ok"}]})
+    assert lines[0].startswith("venlafaxine XR  -  feasible")
+
+
+def test_reason_names_the_bracketed_agent_and_axis_readably():
+    text = gui._reason("bracket(mdma,releaser,unbounded)")
+    assert text.startswith("MDMA is unmeasured at the releaser axis")
+
+
+def test_reason_names_an_unknown_drug_readably():
+    assert gui._reason("unknown_drug(st_johns_wort)").startswith("St John's wort is not")
+
+
+def test_label_does_not_mistake_a_drug_for_an_enzyme():
+    """cyproheptadine starts with the same three letters as the CYP enzymes."""
+    assert gui.label("cyproheptadine") == "cyproheptadine"

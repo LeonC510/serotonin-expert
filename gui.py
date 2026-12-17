@@ -1,6 +1,7 @@
 # The two input screens and the results view. This file draws widgets and nothing else:
 # every dose, verdict and threshold comes back from Prolog through expert.py.
 
+import re
 import tkinter as tk
 from tkinter import ttk
 
@@ -21,6 +22,27 @@ SIGNS = [
     ("temperature_above_38", "temperature above 38 C"),
 ]
 COURSE_LABELS = {7: "7 d", 14: "14 d", 28: "28 d", 90: "90 d", "chronic": "chronic"}
+
+# Prolog atoms have to be lower_snake_case; that is its syntax, not how a drug or an
+# enzyme is written. Spelling them out is the view's job, so the table lives here. Only
+# names the general rules below get wrong need an entry.
+NAMES = {
+    "venlafaxine_xr": "venlafaxine XR",
+    "st_johns_wort": "St John's wort",
+    "mdma": "MDMA",
+    "sert": "SERT",
+    "mao": "MAO",
+    "receptor_5ht2a": "5-HT2A receptor",
+}
+
+
+def label(name):
+    """A Prolog atom as a clinician writes it."""
+    if name in NAMES:
+        return NAMES[name]
+    if re.fullmatch(r"cyp\d\w*", name):      # an enzyme, not cyproheptadine
+        return name.upper()
+    return name.replace("_", " ")
 
 
 def parse_regimen(rows, phenotypes):
@@ -64,7 +86,7 @@ def format_result(result):
         "gated": "gated - stop serotonergic drugs",
         "cannot_assess": "cannot assess",
     }[verdict]
-    lines = [f"{result['drug']}  -  {head}"]
+    lines = [f"{label(result['drug'])}  -  {head}"]
 
     if verdict == "feasible":
         flagged = False
@@ -102,12 +124,12 @@ def _reason(reason):
         else:
             moves = (f"bracketing it moves the ceiling {float(span):.2f}x, above the "
                      f"1.75x the model already concedes")
-        return f"{agent} is unmeasured at the {point} axis; {moves}"
+        return f"{label(agent)} is unmeasured at the {label(point)} axis; {moves}"
     if reason.startswith("unknown_drug("):
-        drug = reason[len("unknown_drug("):-1]
+        drug = label(reason[len("unknown_drug("):-1])
         return f"{drug} is not representable by this model, so the answer is withheld"
     if reason.startswith("not_dosable("):
-        drug = reason[len("not_dosable("):-1]
+        drug = label(reason[len("not_dosable("):-1])
         return f"{drug} has no dose-to-exposure mapping, so it cannot take a dose"
     if reason == "beyond_validity":
         return "the regimen sits beyond the table's validity bound"
@@ -125,6 +147,15 @@ class Window:
         self.phenotype_vars = {}
         self.sign_vars = {}
         self.proposed_vars = {}
+        # Every screen destroys the last one's widgets, so the form's state cannot live in
+        # them: it is held here and each screen is drawn from it. Reading another screen's
+        # widgets is what made Back raise TclError on a destroyed entry.
+        self.form = {d["drug"]: {"dose": "", "course": ""} if d["status"] == "dosable"
+                     else {"present": False} for d in self.roster}
+        self.phenotypes = {enzyme: "normal" for enzyme in PHENOTYPES}
+        self.signs = {key: False for key, _ in SIGNS}
+        self.proposed = {d["drug"]: False for d in self.dosable}
+        self.regimen, self.results = [], []
         self.show_existing()
 
     # --- screen 1 --------------------------------------------------------------------
@@ -141,14 +172,17 @@ class Window:
                 row=0, column=column, sticky="w" if column == 0 else "")
 
         for i, drug in enumerate(self.roster, start=1):
-            S.label(left, drug["drug"]).grid(row=i, column=0, sticky="w", pady=1)
+            S.label(left, label(drug["drug"])).grid(row=i, column=0, sticky="w", pady=1)
+            held = self.form[drug["drug"]]
             if drug["status"] == "dosable":
                 dose, course = S.entry(left), S.entry(left)
+                dose.insert(0, held["dose"])
+                course.insert(0, held["course"])
                 dose.grid(row=i, column=1, padx=6, pady=1)
                 course.grid(row=i, column=2, padx=6, pady=1)
                 self.rows[drug["drug"]] = {"dose": dose, "course": course}
             else:
-                var = tk.BooleanVar()
+                var = tk.BooleanVar(value=held["present"])
                 ttk.Checkbutton(left, text="present", variable=var).grid(
                     row=i, column=1, columnspan=2, sticky="w", padx=6)
                 self.rows[drug["drug"]] = {"present": var}
@@ -161,61 +195,76 @@ class Window:
         for enzyme in PHENOTYPES:
             line = tk.Frame(right, bg=S.CARD)
             line.pack(anchor="w", pady=2)
-            S.label(line, enzyme.upper(), width=9).pack(side="left")
-            var = tk.StringVar(value="normal")
+            S.label(line, label(enzyme), width=9).pack(side="left")
+            var = tk.StringVar(value=self.phenotypes[enzyme])
             ttk.Combobox(line, textvariable=var, values=PHENOTYPE_VALUES, width=13,
                          state="readonly").pack(side="left")
             self.phenotype_vars[enzyme] = var
 
         S.label(right, "Signs now", font=(S.HAND, 17, "bold")).pack(anchor="w", pady=(14, 0))
         for key, text in SIGNS:
-            var = tk.BooleanVar()
+            var = tk.BooleanVar(value=self.signs[key])
             ttk.Checkbutton(right, text=text, variable=var).pack(anchor="w")
             self.sign_vars[key] = var
 
         ttk.Button(self.shell.footer, text="Next  >", style="Accent.TButton",
-                   command=self.show_prescribe).pack(side="right")
+                   command=self.advance).pack(side="right")
 
-    # --- screen 2 --------------------------------------------------------------------
-    def show_prescribe(self):
-        regimen, errors = self._read_form()
+    def advance(self):
+        """Leave screen 1: capture it, validate it, and only then draw screen 2. An
+        invalid dose leaves the widgets untouched, so the typing survives the refusal."""
+        self._capture_existing()
+        regimen, errors = parse_regimen(self.form, self._read_phenotypes())
         if errors:
             self.shell.status.config(text="\n".join(errors))
             return
         self.regimen = regimen
+        self.show_prescribe()
+
+    # --- screen 2 --------------------------------------------------------------------
+    def show_prescribe(self):
+        """Draws screen 2 and reads nothing: the Back button on the results screen calls
+        this, by which time screen 1's widgets are long destroyed."""
         self.shell.clear()
         self.shell.heading("Drugs to prescribe",
                            "Only these five have a dose-to-exposure mapping")
         box = tk.Frame(self.shell.area, bg=S.CARD)
         box.pack(anchor="nw", padx=24, pady=20)
         for drug in self.dosable:
-            var = tk.BooleanVar()
-            ttk.Checkbutton(box, text=drug["drug"], variable=var).pack(anchor="w", pady=3)
+            var = tk.BooleanVar(value=self.proposed[drug["drug"]])
+            ttk.Checkbutton(box, text=label(drug["drug"]), variable=var).pack(
+                anchor="w", pady=3)
             self.proposed_vars[drug["drug"]] = var
         ttk.Button(self.shell.footer, text="<  Back", style="Plain.TButton",
-                   command=self.show_existing).pack(side="left", padx=(12, 0))
+                   command=self.back_to_existing).pack(side="left", padx=(12, 0))
         ttk.Button(self.shell.footer, text="Calculate", style="Accent.TButton",
                    command=self.calculate).pack(side="right")
 
-    def _read_form(self):
-        rows = {}
+    def back_to_existing(self):
+        self._capture_proposed()
+        self.show_existing()
+
+    def _capture_existing(self):
+        """Screen 1's widgets -> plain state, before anything destroys them."""
         for drug, widgets in self.rows.items():
-            if "present" in widgets:
-                rows[drug] = {"present": widgets["present"].get()}
-            else:
-                rows[drug] = {"dose": widgets["dose"].get(),
-                              "course": widgets["course"].get()}
-        return parse_regimen(rows, self._read_phenotypes())
+            self.form[drug] = {field: w.get() for field, w in widgets.items()}
+        self.phenotypes = {e: v.get() for e, v in self.phenotype_vars.items()}
+        self.signs = {k: v.get() for k, v in self.sign_vars.items()}
+
+    def _capture_proposed(self):
+        self.proposed = {d: v.get() for d, v in self.proposed_vars.items()}
 
     def _read_phenotypes(self):
-        return {e: v.get() for e, v in self.phenotype_vars.items() if v.get() != "normal"}
+        return {e: v for e, v in self.phenotypes.items() if v != "normal"}
 
     # --- results ---------------------------------------------------------------------
     def calculate(self):
-        proposed = [d for d, v in self.proposed_vars.items() if v.get()]
-        signs = [k for k, v in self.sign_vars.items() if v.get()]
-        results = self.expert.assess(self.regimen, self._read_phenotypes(), signs, proposed)
-        self.show_results(results, bool(proposed))
+        self._capture_proposed()
+        proposed = [d for d, on in self.proposed.items() if on]
+        signs = [k for k, on in self.signs.items() if on]
+        self.results = self.expert.assess(
+            self.regimen, self._read_phenotypes(), signs, proposed)
+        self.show_results(self.results, bool(proposed))
 
     def show_results(self, results, anything_proposed):
         self.shell.clear()
