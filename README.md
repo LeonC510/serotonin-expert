@@ -142,6 +142,15 @@ Three findings the specification does not contain:
   parameterised by file and runs as soon as those tables exist.
 - **Classes 1 and 3 have no entry in the GUI.** Class 3 cannot move a ceiling once capped
   at 1, and class 1 needs a µM serum tryptophan input plus a refusal path above 250 µM.
+- **Adaptation runs on one clock, shared by the whole regimen.** §5.2's factor
+  `φ(t) = 1 − e^(−t/17.5 d)` is applied to the combined ρ at the course being asked
+  about, so there is no per-drug time-so-far. The 7-day row therefore treats every drug
+  in the combination as 7 days old, including ones the patient has been taking for
+  years and whose adaptation headroom is already spent — the permissive direction. A
+  per-drug clock would need ρ decomposed by drug, which the 4-axis grid cannot give:
+  ρ is computed from *pooled* occupancies, not from a sum of per-drug contributions.
+  The GUI accordingly asks for no course length on the existing regimen; collecting one
+  implied the answer used it.
 - **Decision 7's answer-side validity check cannot fire.** A flagged trial is rejected
   during the search, so the returned dose is unflagged by construction; only the
   zero-dose check can produce verdict 4 on validity grounds.
