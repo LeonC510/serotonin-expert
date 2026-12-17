@@ -6,6 +6,17 @@
                    occupancy/3, bracket/4, provenance/3,
                    m_cyp_factor/4, m_cyp/3, note/2 ]).
 
+:- discontiguous drug/2.
+:- discontiguous acts/2.
+:- discontiguous occupancy/3.
+:- discontiguous bracket/4.
+:- discontiguous provenance/3.
+:- discontiguous label_max/2.
+:- discontiguous label_range/3.
+:- discontiguous ed50/2.
+:- discontiguous ec50/2.
+:- discontiguous k_i/2.
+
 % drug(Name, dosable | present_only | unknown)       §5.5
 % acts(Name, sert | mao | autoreceptor | releaser | receptor_5ht2a)
 
