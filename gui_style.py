@@ -1,131 +1,108 @@
-# this is all the aesthetic stylings for the window: colors, fonts, layout and pictures
-# claude made this part to make the ui look cute but the actual logic for the gui is in gui.py
-# the drawings in images/ are drawn by steph
+# Colours, fonts and the window shell. Adapted from the cafe recommender's styling,
+# with its pictures and question-card layout dropped: this is a clinical tool and the
+# screens are tables, not one question at a time.
 
-from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
 
-IMAGES = Path(__file__).parent / "images"
-
-PAPER = "#f7ecdd" 
+PAPER = "#f7ecdd"
 CARD = "#fffaf3"
 INK = "#3b2a1e"
 MUTED = "#8a7461"
 ACCENT = "#7a4a26"
 BORDER = "#d9c6ad"
 HOVER = "#f1e2cc"
+ALARM = "#8f2d20"
 
 HAND = "Times New Roman"
 BODY = "Times New Roman"
 
-_pictures = {}
+
+def theme(root):
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    style.configure("Accent.TButton", font=(BODY, 13, "bold"), padding=(16, 7),
+                    background=ACCENT, foreground=CARD, bordercolor=ACCENT,
+                    lightcolor=ACCENT, darkcolor=ACCENT)
+    style.map("Accent.TButton", background=[("active", "#5e381b")])
+    style.configure("Plain.TButton", font=(BODY, 12), padding=(12, 5), background=PAPER,
+                    foreground=ACCENT, bordercolor=BORDER, lightcolor=PAPER,
+                    darkcolor=PAPER)
+    style.map("Plain.TButton", background=[("active", HOVER)])
+    style.configure("TCheckbutton", background=CARD, foreground=INK, font=(BODY, 13))
+    style.map("TCheckbutton", background=[("active", HOVER)])
+    style.configure("TCombobox", fieldbackground="white", background=CARD)
+    style.configure("Vertical.TScrollbar", background=HOVER, troughcolor=CARD,
+                    bordercolor=CARD, arrowcolor=MUTED)
+    return style
 
 
-def picture(name):
-    if name not in _pictures:
-        _pictures[name] = tk.PhotoImage(file=str(IMAGES / f"{name}.png"))
-    return _pictures[name]
+class Shell:
+    """The window frame every screen is drawn into."""
 
-
-class Layout:
-    """builds the window and holds the widgets gui.py fills in"""
-
-    def __init__(self, root, on_start_over):
-        root.title("Cafe finder")
-        root.geometry("880x620")
-        root.minsize(720, 540)
+    def __init__(self, root, title, subtitle):
+        root.title("Maximum safe serotonergic dose")
+        root.geometry("1020x720")
+        root.minsize(880, 620)
         root.configure(bg=PAPER)
-
-        style = ttk.Style(root)
-        style.theme_use("clam")
-        style.configure("Option.TButton", font=(BODY, 16), padding=(16, 9), anchor="w",
-                        background=CARD, foreground=INK, bordercolor=BORDER,
-                        lightcolor=CARD, darkcolor=CARD)
-        style.map("Option.TButton", background=[("active", HOVER)])
-        style.configure("Accent.TButton", font=(BODY, 13, "bold"), padding=(16, 7),
-                        background=ACCENT, foreground=CARD, bordercolor=ACCENT,
-                        lightcolor=ACCENT, darkcolor=ACCENT)
-        style.map("Accent.TButton", background=[("active", "#5e381b")])
-        style.configure("Plain.TButton", font=(BODY, 12), padding=(12, 5), background=PAPER,
-                        foreground=ACCENT, bordercolor=BORDER, lightcolor=PAPER, darkcolor=PAPER)
-        style.map("Plain.TButton", background=[("active", HOVER)])
-        style.configure("Vertical.TScrollbar", background=HOVER, troughcolor=CARD,
-                        bordercolor=CARD, arrowcolor=MUTED)
+        theme(root)
 
         header = tk.Frame(root, bg=PAPER)
-        header.pack(fill="x", padx=28, pady=(14, 0))
-        tk.Label(header, image=picture("moka_pot"), bg=PAPER).pack(side="left")
-        words = tk.Frame(header, bg=PAPER)
-        words.pack(side="left", padx=(14, 0))
-        tk.Label(words, text="Find a cafe for class", font=(HAND, 28, "bold"),
-                 bg=PAPER, fg=INK).pack(anchor="w")
-        tk.Label(words, text="Buenos Aires · starting from the residence hall",
-                 font=(BODY, 13, "italic"), bg=PAPER, fg=MUTED).pack(anchor="w")
+        header.pack(fill="x", padx=28, pady=(16, 0))
+        self.title = tk.Label(header, text=title, font=(HAND, 26, "bold"),
+                              bg=PAPER, fg=INK)
+        self.title.pack(anchor="w")
+        self.subtitle = tk.Label(header, text=subtitle, font=(BODY, 13, "italic"),
+                                 bg=PAPER, fg=MUTED)
+        self.subtitle.pack(anchor="w")
 
-        footer = tk.Frame(root, bg=PAPER)
-        footer.pack(side="bottom", fill="x", padx=28, pady=(0, 16))
-        self.status = tk.Label(footer, text="", font=(HAND, 13), bg=PAPER, fg=MUTED)
+        self.footer = tk.Frame(root, bg=PAPER)
+        self.footer.pack(side="bottom", fill="x", padx=28, pady=(0, 16))
+        self.status = tk.Label(self.footer, text="", font=(BODY, 12), bg=PAPER, fg=ALARM,
+                               justify="left")
         self.status.pack(side="left")
-        self.restart_button = ttk.Button(footer, text="↺  Start over", style="Plain.TButton",
-                                         command=on_start_over)
-        self.restart_button.pack(side="right")
 
         body = tk.Frame(root, bg=PAPER)
         body.pack(fill="both", expand=True, padx=28, pady=10)
+        self.area = tk.Frame(body, bg=CARD, highlightthickness=2,
+                             highlightbackground=BORDER)
+        self.area.pack(fill="both", expand=True)
 
-        card = tk.Frame(body, bg=CARD, highlightthickness=2, highlightbackground=BORDER)
-        card.pack(side="left", fill="both", expand=True)
-        self.question = tk.Label(card, text="", font=(BODY, 20), bg=CARD, fg=INK,
-                                 justify="left", anchor="w", wraplength=480)
-        self.question.pack(fill="x", padx=24, pady=(22, 14))
-        self.area = tk.Frame(card, bg=CARD)
-        self.area.pack(fill="both", expand=True, padx=24, pady=(0, 18))
+    def clear(self):
+        for child in self.area.winfo_children():
+            child.destroy()
+        for child in self.footer.winfo_children():
+            if child is not self.status:
+                child.destroy()
+        self.status.config(text="")
 
-        side = tk.Frame(body, bg=PAPER, width=220)
-        side.pack(side="right", fill="y", padx=(20, 0))
-        side.pack_propagate(False)
-        tk.Label(side, text="Your answers", font=(HAND, 17, "bold"), bg=PAPER,
-                 fg=INK).pack(anchor="w")
-        tk.Frame(side, bg=BORDER, height=2).pack(fill="x", pady=(0, 6))
-        tk.Label(side, image=picture("croissant"), bg=PAPER).pack(side="bottom", pady=(6, 0))
-        self.history_area = tk.Frame(side, bg=PAPER)
-        self.history_area.pack(fill="both", expand=True)
+    def heading(self, title, subtitle):
+        self.title.config(text=title)
+        self.subtitle.config(text=subtitle)
 
 
-def option_button(parent, text, command):
-    ttk.Button(parent, text=text, style="Option.TButton", command=command).pack(fill="x", pady=4)
+def scrollable(parent):
+    """A vertically scrolling frame; the roster does not fit on one screen."""
+    canvas = tk.Canvas(parent, bg=CARD, highlightthickness=0)
+    bar = ttk.Scrollbar(parent, orient="vertical", command=canvas.yview)
+    inner = tk.Frame(canvas, bg=CARD)
+    inner.bind("<Configure>",
+               lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+    canvas.create_window((0, 0), window=inner, anchor="nw")
+    canvas.configure(yscrollcommand=bar.set)
+    canvas.pack(side="left", fill="both", expand=True)
+    bar.pack(side="right", fill="y")
+    canvas.bind_all("<MouseWheel>",
+                    lambda e: canvas.yview_scroll(-1 * (e.delta // 3), "units"))
+    return inner
 
 
-def time_entry(parent, on_submit):
-    entry = tk.Entry(parent, font=(BODY, 17), width=12, bg="white", fg=INK, relief="flat",
-                     highlightthickness=2, highlightbackground=BORDER, highlightcolor=ACCENT,
-                     insertbackground=INK)
-    entry.pack(anchor="w", pady=(4, 6), ipady=6, ipadx=6)
-    entry.focus_set()
-    tk.Label(parent, text="for example: 2pm, 2:30 pm or 14:30", font=(HAND, 13),
-             bg=CARD, fg=MUTED).pack(anchor="w")
-    entry.bind("<Return>", lambda event: on_submit(entry.get().strip()))
-    ttk.Button(parent, text="Next  →", style="Accent.TButton",
-               command=lambda: on_submit(entry.get().strip())).pack(anchor="w", pady=(14, 0))
+def entry(parent, width=8):
+    return tk.Entry(parent, font=(BODY, 13), width=width, bg="white", fg=INK,
+                    relief="flat", highlightthickness=1, highlightbackground=BORDER,
+                    highlightcolor=ACCENT, insertbackground=INK, justify="right")
 
 
-def history_line(parent, text):
-    tk.Label(parent, text="☕ " + text, font=(BODY, 12), bg=PAPER, fg=INK,
-             justify="left", anchor="w", wraplength=205).pack(anchor="w", pady=0)
-
-
-def results_box(parent, lines):
-    tk.Label(parent, image=picture("coffee_and_beans"), bg=CARD).pack(side="bottom", anchor="e")
-    scrollbar = ttk.Scrollbar(parent)
-    scrollbar.pack(side="right", fill="y")
-    box = tk.Text(parent, wrap="word", font=(BODY, 15), bg=CARD, fg=INK, relief="flat",
-                  highlightthickness=0, spacing3=12, width=1, height=1,
-                  yscrollcommand=scrollbar.set)
-    box.pack(side="left", fill="both", expand=True)
-    scrollbar.config(command=box.yview)
-    box.tag_configure("number", font=(HAND, 15, "bold"), foreground=ACCENT)
-    for number, line in enumerate(lines, start=1):
-        box.insert("end", f"{number}.  ", "number")
-        box.insert("end", f"{line}\n")
-    box.config(state="disabled")
+def label(parent, text, font=(BODY, 13), fg=INK, bg=CARD, **kw):
+    return tk.Label(parent, text=text, font=font, bg=bg, fg=fg, anchor="w",
+                    justify="left", **kw)
