@@ -8,12 +8,14 @@
 % number, the whole chain activates, and the solver does the substantive work. The
 % search only decides where to look. This is the project's central claim.
 
-:- module(solve, [ feasible/4, max_dose/6, frontier/4, frontier_at/5, courses/1 ]).
+:- module(solve, [ feasible/4, max_dose/6, frontier/4, frontier_at/5, courses/1,
+                   assess/5, roster/1, bracket_span/6 ]).
 
 :- use_module(library(clpr)).
 :- use_module(drugs).
 :- use_module(chain).
 :- use_module(rho).
+:- use_module(hunter).
 
 courses([7, 14, 28, 90, chronic]).
 
@@ -73,8 +75,14 @@ bisect(Regimen, Phenotypes, Course, Drug, Lo, Hi, N, Dose) :-
         ;   bisect(Regimen, Phenotypes, Course, Drug, Lo, Mid, N1, Dose) ) ).
 
 %! frontier_at(+Regimen, +Phenotypes, +Drug, +Course, -Point) is semidet.
-frontier_at(Regimen, Phenotypes, Drug, Course, point(Course, MgPerDay, Beyond)) :-
-    max_dose(Regimen, Phenotypes, Course, Drug, MgPerDay, Beyond).
+%  point(Course, MgPerDay, ok | beyond_label). Decision 9: a dose above the label maximum
+%  is flagged, not capped — k_i is a therapeutic-range average that must not be
+%  extrapolated to overdose, but the dose is not forbidden, and a capped number would
+%  present itself as the constraint's answer.
+frontier_at(Regimen, Phenotypes, Drug, Course, point(Course, MgPerDay, Flag)) :-
+    max_dose(Regimen, Phenotypes, Course, Drug, MgPerDay, _),
+    label_max(Drug, Max),
+    ( MgPerDay > Max -> Flag = beyond_label ; Flag = ok ).
 
 %! frontier(+Regimen, +Phenotypes, +Drug, -Points) is det.
 %  §5.4: the adaptation constraint makes dose and course trade off, so there is no single
@@ -83,3 +91,96 @@ frontier(Regimen, Phenotypes, Drug, Points) :-
     courses(Courses),
     findall(P, ( member(C, Courses),
                  frontier_at(Regimen, Phenotypes, Drug, C, P) ), Points).
+
+% --- §5.4 verdicts -------------------------------------------------------------------
+% Four verdicts, never merged. Reporting "no safe dose" when the model simply cannot
+% represent a drug asserts a contraindication the evidence does not support; returning a
+% dose while quietly ignoring that drug is the dangerous failure.
+
+% The span on the dose ceiling above which a bracketed assumption is not affordable.
+% §5.5 offers the X_max calibration bracket as the yardstick for uncertainty the model
+% already concedes; measured, that span is 1.75x.
+bracket_threshold(1.75).
+
+%! assess(+Regimen, +Phenotypes, +Signs, +Proposed, -Results) is det.
+%  The single entry point. One result/4 per proposed drug, in the order given.
+assess(Regimen, Phenotypes, Signs, Proposed, Results) :-
+    maplist(assess_one(Regimen, Phenotypes, Signs), Proposed, Results).
+
+assess_one(Regimen, Phenotypes, Signs, Drug, result(Drug, Verdict, Frontier, Notes)) :-
+    once(verdict(Regimen, Phenotypes, Signs, Drug, Verdict, Frontier)),
+    notes(Regimen, Verdict, Frontier, Notes).
+
+% The seven checks, in order, first match winning. The order is the safety argument, so
+% it is written as clause order rather than buried in nested conditionals.
+verdict(_, _, Signs, _, gated, []) :-
+    hunter:unsafe_now(Signs).
+verdict(Regimen, _, _, _, cannot_assess(unknown_drug(Name)), []) :-
+    member(present(Name), Regimen), drug(Name, unknown).
+verdict(_, _, _, Drug, cannot_assess(not_dosable(Drug)), []) :-
+    \+ drug(Drug, dosable).
+verdict(Regimen, Phenotypes, _, Drug, cannot_assess(bracket(Agent, Point, Span)), []) :-
+    bracket_span(Regimen, Phenotypes, Drug, Span, Agent, Point),
+    bracket_threshold(Threshold),
+    Span > Threshold.
+verdict(Regimen, Phenotypes, _, Drug, no_safe_dose, []) :-
+    \+ ( courses(Cs), member(C, Cs),
+         max_dose(Regimen, Phenotypes, C, Drug, _, _) ).
+% Decision 7 checks the regimen at zero proposed dose only. The other half of that rule,
+% "the returned answer sits in flagged territory", cannot fire: admissible/5 rejects a
+% flagged trial, and bisect/8 returns a dose it has verified admissible, so the answer is
+% unflagged by construction. Like the bracketing of decision 3, the machinery is correct
+% and in practice only one of its two routes is ever taken — say so in the report rather
+% than implying the model checks something it cannot reach.
+verdict(Regimen, Phenotypes, _, Drug, cannot_assess(beyond_validity), []) :-
+    feasible([dose(Drug, 0.0)|Regimen], Phenotypes, chronic, 1).
+verdict(Regimen, Phenotypes, _, Drug, feasible, Frontier) :-
+    frontier(Regimen, Phenotypes, Drug, Frontier).
+
+%! bracket_span(+Regimen, +Phenotypes, +Drug, -Span, -Agent, -Point) is semidet.
+%  How far the chronic ceiling moves across a bracketed agent's plausible interval.
+%  Because rho is monotone non-decreasing in all four axes, two runs of the bisection
+%  already specified give a true bracket -- no interval arithmetic is needed. With
+%  several bracketed agents the widest span is reported.
+bracket_span(Regimen, Phenotypes, Drug, Span, Agent, Point) :-
+    findall(S-(A-P),
+            ( member(present(A), Regimen),
+              bracket(A, P, Lo, Hi),
+              span_of(Regimen, Phenotypes, Drug, P, Lo, Hi, S) ),
+            Spans),
+    Spans \== [],
+    max_member(Span-(Agent-Point), Spans).
+
+% An endpoint that admits no dose at all is an unbounded span: low on the axis it changes
+% nothing, high on it no dose is safe, so any point assumption would pick the answer.
+span_of(Regimen, Phenotypes, Drug, Point, Lo, Hi, Span) :-
+    (   ceiling_with(Regimen, Phenotypes, Drug, Point, Hi, Tight),
+        ceiling_with(Regimen, Phenotypes, Drug, Point, Lo, Loose)
+    ->  Span is Loose / max(Tight, 1.0e-9)
+    ;   Span is inf ).
+
+ceiling_with(Regimen, Phenotypes, Drug, Point, Value, Dose) :-
+    max_dose([override(Point, Value)|Regimen], Phenotypes, chronic, Drug, Dose, _).
+
+%! roster(-Entries) is det.
+%  entry(Drug, Status, Points, LabelMax, Note) for every drug, so the GUI builds its
+%  first screen from the fact base rather than a second hardcoded list.
+roster(Entries) :-
+    findall(entry(Drug, Status, Points, Max, Note),
+            ( drug(Drug, Status),
+              findall(P, acts(Drug, P), Points),
+              ( label_max(Drug, Max) -> true ; Max = none ),
+              note(Drug, Note) ),
+            Entries).
+
+% What the GUI says alongside the number. Every present_only drug in the regimen is
+% named with what its presence actually did: ticking cyproheptadine changes nothing, and
+% a user who cannot see that would reasonably assume it did.
+notes(Regimen, Verdict, Frontier, Notes) :-
+    findall(N, ( member(present(D), Regimen), note(D, N) ), Presence),
+    findall(N, binding_note(Verdict, Frontier, N), Binding),
+    append(Presence, Binding, Notes).
+
+binding_note(feasible, Frontier, "dose above the label maximum; k_i is not valid there") :-
+    member(point(_, _, beyond_label), Frontier).
+binding_note(feasible, _, "other proposed drugs are held at zero for this ceiling").

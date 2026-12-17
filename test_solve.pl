@@ -60,3 +60,58 @@ test(saturated_efflux_admits_no_dose) :-
     \+ solve:max_dose([override(releaser, 800.0)], [], chronic, sertraline, _, _).
 
 :- end_tests(solve_bisection).
+
+:- begin_tests(solve_verdicts).
+
+% Review Focus 2
+test(nothing_proposed_returns_nothing) :-
+    solve:assess([], [], [], [], R), R == [].
+
+test(empty_regimen_still_answers) :-
+    solve:assess([], [], [], [sertraline], [result(sertraline, feasible, F, _)]),
+    length(F, 5).
+
+test(gate_fires_before_arithmetic) :-
+    solve:assess([], [], [spontaneous_clonus], [sertraline], [result(_, gated, [], _)]).
+
+test(gate_wins_over_an_unknown_drug) :-
+    solve:assess([present(tramadol)], [], [spontaneous_clonus], [sertraline],
+                 [result(_, gated, [], _)]).
+
+test(unknown_drug_fails_closed) :-
+    solve:assess([present(tramadol)], [], [], [sertraline],
+                 [result(_, cannot_assess(unknown_drug(tramadol)), [], _)]).
+
+test(proposing_a_present_only_drug_cannot_be_assessed) :-
+    solve:assess([], [], [], [phenelzine],
+                 [result(_, cannot_assess(not_dosable(phenelzine)), [], _)]).
+
+% decision 3: every bracket exceeds 1.75x in practice
+test(pindolol_bracket_exceeds_the_threshold) :-
+    solve:bracket_span([present(pindolol)], [], sertraline, Span, pindolol, autoreceptor),
+    Span > 1.75, abs(Span - 2.78) < 0.3.
+
+test(pindolol_forces_cannot_assess) :-
+    solve:assess([present(pindolol)], [], [], [sertraline],
+                 [result(_, cannot_assess(bracket(pindolol, autoreceptor, _)), [], _)]).
+
+test(mdma_forces_cannot_assess) :-
+    solve:assess([present(mdma)], [], [], [sertraline],
+                 [result(_, cannot_assess(bracket(mdma, releaser, _)), [], _)]).
+
+test(label_maximum_is_flagged_not_capped) :-
+    solve:assess([], [], [], [sertraline], [result(_, feasible, F, _)]),
+    once(member(point(7, D, beyond_label), F)), D > 200.0,
+    once(member(point(chronic, C, ok), F)), C < 200.0.
+
+% Review Focus 5: a 1-day course is bounded by toxicity alone and still flagged
+test(one_day_course_is_flagged_not_capped) :-
+    solve:frontier_at([], [], sertraline, 1, point(1, D, Flag)),
+    D > 200.0, Flag == beyond_label.
+
+test(roster_covers_every_drug) :-
+    solve:roster(Es), aggregate_all(count, drugs:drug(_, _), N), length(Es, N).
+
+:- end_tests(solve_verdicts).
+:- use_module(library(plunit)).
+:- use_module(solve).
