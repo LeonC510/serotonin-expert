@@ -12,6 +12,8 @@ test(no_signs_is_not_gated) :- \+ hunter:unsafe_now([]).
 test(each_clause_fires, forall(member(Signs,
         [ [spontaneous_clonus],
           [ocular_clonus, agitation],
+          [ocular_clonus, diaphoresis],
+          [inducible_clonus, agitation],
           [inducible_clonus, diaphoresis],
           [tremor, hyperreflexia],
           [hypertonia, temperature_above_38, ocular_clonus],
@@ -23,9 +25,8 @@ test(no_single_sign_but_spontaneous_clonus_gates, forall((
     \+ hunter:unsafe_now([S]).
 
 test(incomplete_combinations_do_not_gate, forall(member(Signs,
-        [ [ocular_clonus, diaphoresis],
-          [inducible_clonus, agitation],
-          [tremor, diaphoresis],
+        [ [tremor, diaphoresis],
+          [agitation, diaphoresis],
           [hypertonia, temperature_above_38] ]))) :-
     \+ hunter:unsafe_now(Signs).
 
