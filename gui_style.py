@@ -79,6 +79,11 @@ class Shell:
     def heading(self, title, subtitle):
         self.title.config(text=title)
         self.subtitle.config(text=subtitle)
+        # An empty label still reserves a line, which reads as a gap under the title.
+        if subtitle:
+            self.subtitle.pack(anchor="w")
+        else:
+            self.subtitle.pack_forget()
 
 
 def scrollable(parent):

@@ -141,7 +141,7 @@ def heading_texts(window):
 
 def test_screen_one_names_its_three_sections(window):
     texts = heading_texts(window)
-    for section in ("Currently present drugs", "Patient genetics", "Clinical signs"):
+    for section in ("Currently present drugs", "Genetics", "Clinical signs"):
         assert section in texts, section
     assert window.shell.title.cget("text") == "Patient current status"
 
@@ -168,3 +168,24 @@ def test_the_drug_table_carries_no_provenance_column(window):
     texts = " ".join(heading_texts(window))
     for note in ("Dose and course", "Assumed absent", "MAO inhibition assumed"):
         assert note not in texts, note
+
+
+def test_the_blank_row_hint_sits_with_the_drug_table(window):
+    """It is an instruction about the table, so it belongs inside it, not in a subtitle
+    sitting above a screen that has three sections."""
+    hint = "Leave a row blank if the patient is not taking it"
+    assert hint in heading_texts(window)
+    assert hint not in window.shell.subtitle.cget("text")
+
+
+def test_the_genetics_section_is_called_genetics(window):
+    texts = heading_texts(window)
+    assert "Genetics" in texts and "Patient genetics" not in texts
+
+
+def test_a_screen_without_a_subtitle_leaves_no_blank_line(window):
+    window.root.update()
+    assert not window.shell.subtitle.winfo_ismapped()
+    window.advance()
+    window.root.update()
+    assert window.shell.subtitle.winfo_ismapped()   # screen 2 still has one

@@ -148,6 +148,7 @@ def _reason(reason):
 
 class Window:
     def __init__(self, root):
+        self.root = root
         self.shell = S.Shell(root, "", "")
         self.expert = ExpertSystem()
         self.expert.load()
@@ -171,19 +172,21 @@ class Window:
     # --- screen 1 --------------------------------------------------------------------
     def show_existing(self):
         self.shell.clear()
-        self.shell.heading("Patient current status",
-                           "Leave a row blank if the patient is not taking it")
+        self.shell.heading("Patient current status", "")
         inner = S.scrollable(self.shell.area)
 
         left = tk.Frame(inner, bg=S.CARD)
         left.grid(row=0, column=0, sticky="nw", padx=(18, 40), pady=16)
         S.label(left, "Currently present drugs", font=(S.HAND, 17, "bold")).grid(
-            row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
+            row=0, column=0, columnspan=3, sticky="w")
+        S.label(left, "Leave a row blank if the patient is not taking it",
+                font=(S.BODY, 12, "italic"), fg=S.MUTED).grid(
+            row=1, column=0, columnspan=3, sticky="w", pady=(0, 6))
         for column, text in enumerate(("Drug", "Dose mg/day", "Course days")):
             S.label(left, text, font=(S.BODY, 12, "bold"), fg=S.MUTED).grid(
-                row=1, column=column, sticky="w" if column == 0 else "")
+                row=2, column=column, sticky="w" if column == 0 else "")
 
-        for i, drug in enumerate(self.roster, start=2):
+        for i, drug in enumerate(self.roster, start=3):
             S.label(left, label(drug["drug"])).grid(row=i, column=0, sticky="w", pady=1)
             held = self.form[drug["drug"]]
             if drug["status"] == "dosable":
@@ -201,7 +204,7 @@ class Window:
 
         right = tk.Frame(inner, bg=S.CARD)
         right.grid(row=0, column=1, sticky="nw", pady=16)
-        S.label(right, "Patient genetics", font=(S.HAND, 17, "bold")).pack(anchor="w")
+        S.label(right, "Genetics", font=(S.HAND, 17, "bold")).pack(anchor="w")
         for enzyme in PHENOTYPES:
             line = tk.Frame(right, bg=S.CARD)
             line.pack(anchor="w", pady=2)
