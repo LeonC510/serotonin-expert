@@ -120,9 +120,21 @@ bracket_threshold(1.75).
 assess(Regimen, Phenotypes, Signs, Proposed, Results) :-
     maplist(assess_one(Regimen, Phenotypes, Signs), Proposed, Results).
 
+% A drug that is both entered and proposed asks for its maximum TOTAL daily dose, so its
+% entered dose is dropped before the search; pooling it with the trial dose would answer
+% "how much more", while the results view presents the number as the drug's own maximum.
 assess_one(Regimen, Phenotypes, Signs, Drug, result(Drug, Verdict, Frontier, Notes)) :-
-    once(verdict(Regimen, Phenotypes, Signs, Drug, Verdict, Frontier)),
-    notes(Regimen, Verdict, Frontier, Notes).
+    exclude([dose(Drug, _)]>>true, Regimen, Rest),
+    once(verdict(Rest, Phenotypes, Signs, Drug, Verdict, Frontier)),
+    notes(Rest, Verdict, Frontier, Base),
+    findall(N, superseded_note(Regimen, Drug, N), Extra),
+    append(Extra, Base, Notes).
+
+superseded_note(Regimen, Drug, Note) :-
+    memberchk(dose(Drug, Entered), Regimen),
+    format(string(Note),
+           "the ceiling above is a total daily dose and replaces the ~w mg already entered",
+           [Entered]).
 
 % The seven checks, in order, first match winning. The order is the safety argument, so
 % it is written as clause order rather than buried in nested conditionals.
@@ -134,8 +146,8 @@ verdict(_, _, _, Drug, cannot_assess(not_dosable(Drug)), []) :-
     \+ drug(Drug, dosable).
 verdict(Regimen, Phenotypes, _, Drug, cannot_assess(bracket(Agent, Point, Span)), []) :-
     bracket_span(Regimen, Phenotypes, Drug, Span, Agent, Point),
-    bracket_threshold(Threshold),
-    Span > Threshold.
+    span_exceeds_threshold(Span).
+
 verdict(Regimen, Phenotypes, _, Drug, no_safe_dose, []) :-
     \+ ( courses(Cs), member(C, Cs),
          max_dose(Regimen, Phenotypes, C, Drug, _, _) ).
@@ -162,15 +174,20 @@ bracket_span(Regimen, Phenotypes, Drug, Span, Agent, Point) :-
               span_of(Regimen, Phenotypes, Drug, P, Lo, Hi, S) ),
             Spans),
     Spans \== [],
+    % standard order of terms puts every number below every atom, so an unbounded span
+    % sorts above every measured one -- which is what "widest" means here.
     max_member(Span-(Agent-Point), Spans).
 
-% An endpoint that admits no dose at all is an unbounded span: low on the axis it changes
-% nothing, high on it no dose is safe, so any point assumption would pick the answer.
+% An endpoint that admits no dose at all gives a span with no upper end: low on the axis
+% it changes nothing, high on it no dose is safe, so any point assumption would pick the
+% answer. That is the atom `unbounded`, not a float infinity -- SWI writes infinity as
+% "1.0Inf", which is not a number any JSON reader will take.
 span_of(Regimen, Phenotypes, Drug, Point, Lo, Hi, Span) :-
     (   ceiling_with(Regimen, Phenotypes, Drug, Point, Hi, Tight),
-        ceiling_with(Regimen, Phenotypes, Drug, Point, Lo, Loose)
-    ->  Span is Loose / max(Tight, 1.0e-9)
-    ;   Span is inf ).
+        ceiling_with(Regimen, Phenotypes, Drug, Point, Lo, Loose),
+        Tight > 0.0
+    ->  Span is Loose / Tight
+    ;   Span = unbounded ).
 
 ceiling_with(Regimen, Phenotypes, Drug, Point, Value, Dose) :-
     max_dose([override(Point, Value)|Regimen], Phenotypes, chronic, Drug, Dose, _).
@@ -185,6 +202,10 @@ roster(Entries) :-
               ( label_max(Drug, Max) -> true ; Max = none ),
               note(Drug, Note) ),
             Entries).
+
+% An unbounded span sorts above every measured one, so it always exceeds the threshold.
+span_exceeds_threshold(unbounded) :- !.
+span_exceeds_threshold(Span) :- bracket_threshold(Threshold), Span > Threshold.
 
 % What the GUI says alongside the number. Every present_only drug in the regimen is
 % named with what its presence actually did: ticking cyproheptadine changes nothing, and

@@ -84,3 +84,14 @@ def test_binding_constraint_reaches_the_reader():
         "frontier": [{"course": "chronic", "mg_per_day": 36.3, "flag": "ok"}],
         "notes": ["binding constraint at the chronic end: adaptation (rho =< 2.36)"]})
     assert any("adaptation" in line for line in lines)
+
+
+def test_unbounded_bracket_renders_without_crashing():
+    lines = gui.format_result({
+        "drug": "sertraline", "verdict": "cannot_assess",
+        "reason": "bracket(mdma,releaser,unbounded)",
+        "frontier": [], "notes": []})
+    text = "\n".join(lines)
+    assert "mdma" in text and "releaser" in text
+    assert "no safe dose at all" in text or "unbounded" in text
+    assert "Inf" not in text

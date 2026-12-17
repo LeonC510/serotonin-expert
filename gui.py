@@ -95,10 +95,14 @@ def _reason(reason):
     if reason is None:
         return "no reason given"
     if reason.startswith("bracket("):
-        agent, point, span = reason[len("bracket("):-1].split(",")
-        return (f"{agent.strip()} is unmeasured at the {point.strip()} axis; bracketing "
-                f"it moves the ceiling {float(span):.2f}x, above the 1.75x the model "
-                f"already concedes")
+        agent, point, span = (p.strip() for p in reason[len("bracket("):-1].split(","))
+        if span == "unbounded":
+            moves = ("one end of that interval leaves no safe dose at all, so any "
+                     "assumption would pick the answer")
+        else:
+            moves = (f"bracketing it moves the ceiling {float(span):.2f}x, above the "
+                     f"1.75x the model already concedes")
+        return f"{agent} is unmeasured at the {point} axis; {moves}"
     if reason.startswith("unknown_drug("):
         drug = reason[len("unknown_drug("):-1]
         return f"{drug} is not representable by this model, so the answer is withheld"

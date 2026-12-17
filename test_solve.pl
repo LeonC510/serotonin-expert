@@ -147,3 +147,58 @@ test(notes_name_the_binding_constraint) :-
     once(( member(N, Notes), sub_string(N, _, _, _, "binding constraint") )).
 
 :- end_tests(solve_notes).
+
+:- begin_tests(solve_unbounded_bracket).
+
+% An endpoint that admits no dose at all is not a very large number: it is a span with no
+% upper end. Returning a float infinity made SWI write "1.0Inf", which crashed the results
+% view on float() -- and MDMA is §5.5's own motivating example, so the crash was reachable
+% by any regimen containing a releaser.
+test(releaser_span_is_unbounded_not_a_float) :-
+    solve:bracket_span([present(mdma)], [], sertraline, Span, mdma, releaser),
+    Span == unbounded.
+
+test(unbounded_span_still_forces_cannot_assess) :-
+    solve:assess([present(fenfluramine)], [], [], [sertraline],
+                 [result(_, cannot_assess(bracket(fenfluramine, releaser, unbounded)), [], _)]).
+
+test(a_measurable_span_stays_a_number) :-
+    solve:bracket_span([present(pindolol)], [], sertraline, Span, pindolol, autoreceptor),
+    number(Span).
+
+% with both kinds present the unbounded one must win, since it is the wider
+test(unbounded_outranks_a_measurable_span) :-
+    solve:bracket_span([present(pindolol), present(mdma)], [], sertraline,
+                       unbounded, mdma, releaser).
+
+:- end_tests(solve_unbounded_bracket).
+
+:- begin_tests(solve_drug_in_both).
+
+% A drug entered in the regimen AND proposed is the question "what is the maximum TOTAL
+% daily dose?", which is what a prescriber deciding a new total is asking. Pooling the
+% entered dose with the trial dose instead answers "how much MORE", and the results view
+% presents the number as the drug's maximum dose -- so it must be the total.
+test(a_proposed_drug_supersedes_its_own_entered_dose) :-
+    solve:assess([dose(sertraline, 30.0)], [], [], [sertraline],
+                 [result(_, feasible, F1, _)]),
+    solve:assess([], [], [], [sertraline], [result(_, feasible, F0, _)]),
+    once(member(point(chronic, D1, _), F1)),
+    once(member(point(chronic, D0, _), F0)),
+    abs(D1 - D0) < 0.01.
+
+% another drug's entered dose is still held, as decision 5 requires
+test(another_drugs_entered_dose_is_still_held) :-
+    solve:assess([dose(citalopram, 10.0)], [], [], [sertraline],
+                 [result(_, feasible, F1, _)]),
+    solve:assess([], [], [], [sertraline], [result(_, feasible, F0, _)]),
+    once(member(point(chronic, D1, _), F1)),
+    once(member(point(chronic, D0, _), F0)),
+    D1 < D0.
+
+test(superseding_is_declared_in_the_notes) :-
+    solve:assess([dose(sertraline, 30.0)], [], [], [sertraline],
+                 [result(_, feasible, _, Notes)]),
+    once(( member(N, Notes), sub_string(N, _, _, _, "replaces") )).
+
+:- end_tests(solve_drug_in_both).
