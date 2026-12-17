@@ -45,7 +45,7 @@ test(frontier_has_five_points) :-
 
 test(seven_day_sertraline_exceeds_the_label) :-
     solve:frontier([], [], sertraline, Points),
-    member(point(7, D, _), Points), D > 200.0.
+    once(member(point(7, D, _), Points)), D > 200.0.
 
 test(bisection_is_three_significant_figures) :-
     solve:max_dose([], [], chronic, sertraline, D1, _),

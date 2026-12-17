@@ -255,8 +255,9 @@ into the store — the model would otherwise appear to derive it.
 
 `drugs.pl` carries a label maximum per dosable drug, and frontier entries above it are marked
 "beyond label". Limitation 4c says `k_i` is a therapeutic-range average that must not be
-extrapolated to overdose, and the frontier reaches 262.7 mg/day sertraline at 7 days against a
-200 mg label maximum.
+extrapolated to overdose, and the frontier reaches 223.5 mg/day sertraline at 7 days against a
+200 mg label maximum. (Measured. An earlier draft said 262.7, read off the 7-day adaptation
+ceiling alone; §5.1's toxicity ceiling binds first at short courses, which is §5.2's own point.)
 
 Flagged rather than capped because the extrapolation is about the *validity of `k_i`*, not
 about the dose being forbidden: capping would silently present a clipped number as the
@@ -356,8 +357,8 @@ Results — one block per proposed drug, with the frontier and the verdict.
 
 ```
   sertraline                                   feasible
-    7 d    262.7 mg/day *    28 d      58.3 mg/day
-    14 d   116.2 mg/day      90 d      36.8 mg/day
+    7 d    223.5 mg/day *    28 d      58.2 mg/day
+    14 d   116.1 mg/day      90 d      36.7 mg/day
                              chronic   36.4 mg/day
     binding constraint: adaptation (rho <= 2.36)
     * beyond the 200 mg/day label maximum; k_i is not valid there
