@@ -59,11 +59,11 @@ def test_back_from_prescribe_keeps_a_present_only_tick(window):
 
 
 def test_back_from_prescribe_keeps_phenotypes_and_signs(window):
-    window.phenotype_vars["cyp2c19"].set("poor")
+    window.phenotype_vars["cyp2c19"].set("Poor")      # what the combobox offers
     window.sign_vars["tremor"].set(True)
     window.advance()
     window.show_existing()
-    assert window.phenotype_vars["cyp2c19"].get() == "poor"
+    assert window.phenotype_vars["cyp2c19"].get() == "Poor"
     assert window.sign_vars["tremor"].get() is True
 
 
@@ -123,3 +123,44 @@ def test_a_tick_survives_a_round_trip_through_screen_one(window):
     press(window, "<  Back")
     press(window, "Next  >")
     assert window.proposed_vars["sertraline"].get() is True
+
+
+def heading_texts(window):
+    out = []
+    def walk(w):
+        for c in w.winfo_children():
+            try:
+                if c.cget("text"):
+                    out.append(str(c.cget("text")))
+            except Exception:
+                pass
+            walk(c)
+    walk(window.shell.area)
+    return out
+
+
+def test_screen_one_names_its_three_sections(window):
+    texts = heading_texts(window)
+    for section in ("Currently present drugs", "Patient genetics", "Clinical signs"):
+        assert section in texts, section
+    assert window.shell.title.cget("text") == "Patient current status"
+
+
+def test_screen_one_capitalises_its_column_headers_and_signs(window):
+    texts = heading_texts(window)
+    for header in ("Drug", "Dose mg/day", "Course days", "Spontaneous clonus"):
+        assert header in texts, header
+
+
+def test_a_capitalised_phenotype_still_reaches_prolog_in_atom_form(window):
+    """The combobox shows Poor; clpr needs the atom poor."""
+    window.phenotype_vars["cyp2c19"].set("Poor")
+    window.advance()
+    assert window._read_phenotypes() == {"cyp2c19": "poor"}
+
+
+def test_screen_one_capitalises_the_note_column_and_the_present_box(window):
+    texts = heading_texts(window)
+    assert "Assumed absent; no effect modelled" in texts
+    assert "Dose and course; SERT occupancy from Meyer et al. 2004" in texts
+    assert "Present" in texts

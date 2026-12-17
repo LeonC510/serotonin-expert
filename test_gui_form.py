@@ -39,7 +39,7 @@ def test_feasible_block_shows_the_frontier_and_flags_the_label():
                      {"course": "chronic", "mg_per_day": 36.4, "flag": "ok"}],
         "notes": ["binding constraint: adaptation (rho <= 2.36)"]})
     text = "\n".join(lines)
-    assert "sertraline" in text and "feasible" in text
+    assert "Sertraline" in text and "Feasible" in text
     assert "262.7" in text and "36.4" in text
     assert "label" in text.lower()
 
@@ -49,7 +49,7 @@ def test_cannot_assess_names_the_agent_and_the_span():
         "reason": "bracket(pindolol,autoreceptor,2.78)",
         "frontier": [], "notes": []})
     text = "\n".join(lines)
-    assert "pindolol" in text and "2.78" in text and "1.75" in text
+    assert "Pindolol" in text and "2.78" in text and "1.75" in text
 
 def test_gated_block_computes_no_dose():
     lines = gui.format_result({"drug": "sertraline", "verdict": "gated",
@@ -66,7 +66,7 @@ def test_no_safe_dose_is_not_cannot_assess():
     # and each says why, since "no safe dose" and "cannot assess" are the two the
     # specification insists must never be merged
     assert "breaks a ceiling" in a
-    assert "tramadol" in b and "not representable" in b
+    assert "Tramadol" in b and "not representable" in b
 
 
 def test_label_warning_appears_once_not_twice():
@@ -75,7 +75,7 @@ def test_label_warning_appears_once_not_twice():
         "frontier": [{"course": 7, "mg_per_day": 41.8, "flag": "beyond_label"}],
         "notes": ["binding constraint at the chronic end: adaptation (rho =< 2.36)"]})
     text = "\n".join(lines)
-    assert text.count("beyond the label maximum") == 1
+    assert text.count("eyond the label maximum") == 1
 
 
 def test_binding_constraint_reaches_the_reader():
@@ -101,11 +101,11 @@ def test_unbounded_bracket_renders_without_crashing():
 # Prolog atoms must be lower_snake_case; that is syntax, not how a drug is written.
 
 def test_label_expands_underscores():
-    assert gui.label("methylene_blue") == "methylene blue"
+    assert gui.label("methylene_blue") == "Methylene blue"
 
 
 def test_label_keeps_the_written_form_of_irregular_names():
-    assert gui.label("venlafaxine_xr") == "venlafaxine XR"
+    assert gui.label("venlafaxine_xr") == "Venlafaxine XR"
     assert gui.label("st_johns_wort") == "St John's wort"
     assert gui.label("mdma") == "MDMA"
 
@@ -114,15 +114,15 @@ def test_label_capitalises_cyp_enzymes():
     assert [gui.label(p) for p in gui.PHENOTYPES] == ["CYP2D6", "CYP2C19", "CYP2B6"]
 
 
-def test_label_leaves_an_ordinary_generic_name_alone():
-    assert gui.label("sertraline") == "sertraline"
+def test_label_capitalises_an_ordinary_generic_name():
+    assert gui.label("sertraline") == "Sertraline"
 
 
 def test_results_block_names_the_drug_readably():
     lines = gui.format_result({
         "drug": "venlafaxine_xr", "verdict": "feasible", "reason": None, "notes": [],
         "frontier": [{"course": "chronic", "mg_per_day": 12.0, "flag": "ok"}]})
-    assert lines[0].startswith("venlafaxine XR  -  feasible")
+    assert lines[0].startswith("Venlafaxine XR  -  Feasible")
 
 
 def test_reason_names_the_bracketed_agent_and_axis_readably():
@@ -136,4 +136,26 @@ def test_reason_names_an_unknown_drug_readably():
 
 def test_label_does_not_mistake_a_drug_for_an_enzyme():
     """cyproheptadine starts with the same three letters as the CYP enzymes."""
-    assert gui.label("cyproheptadine") == "cyproheptadine"
+    assert gui.label("cyproheptadine") == "Cyproheptadine"
+
+
+def test_an_axis_name_stays_lower_case_inside_a_sentence():
+    """label/1 capitalises for a heading; an axis is a word in a sentence."""
+    text = gui._reason("bracket(pindolol,autoreceptor,2.78)")
+    assert "the autoreceptor axis" in text
+
+
+def test_a_note_from_prolog_is_capitalised():
+    lines = gui.format_result({
+        "drug": "sertraline", "verdict": "feasible", "reason": None,
+        "frontier": [{"course": "chronic", "mg_per_day": 36.3, "flag": "ok"}],
+        "notes": ["assumed absent; no effect modelled"]})
+    assert "    Assumed absent; no effect modelled" in lines
+
+
+def test_a_note_starting_with_an_initialism_or_a_figure_is_left_alone():
+    lines = gui.format_result({
+        "drug": "sertraline", "verdict": "feasible", "reason": None, "frontier": [],
+        "notes": ["MAO inhibition assumed near-complete", "74% MAO-A occupancy"]})
+    assert "    MAO inhibition assumed near-complete" in lines
+    assert "    74% MAO-A occupancy" in lines

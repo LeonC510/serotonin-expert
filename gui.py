@@ -11,38 +11,48 @@ from expert import ExpertSystem
 PHENOTYPES = ["cyp2d6", "cyp2c19", "cyp2b6"]
 PHENOTYPE_VALUES = ["normal", "poor", "intermediate", "rapid", "ultrarapid"]
 SIGNS = [
-    ("spontaneous_clonus", "spontaneous clonus"),
-    ("ocular_clonus", "ocular clonus"),
-    ("inducible_clonus", "inducible clonus"),
-    ("agitation", "agitation"),
-    ("diaphoresis", "diaphoresis"),
-    ("tremor", "tremor"),
-    ("hyperreflexia", "hyperreflexia"),
-    ("hypertonia", "hypertonia"),
-    ("temperature_above_38", "temperature above 38 C"),
+    ("spontaneous_clonus", "Spontaneous clonus"),
+    ("ocular_clonus", "Ocular clonus"),
+    ("inducible_clonus", "Inducible clonus"),
+    ("agitation", "Agitation"),
+    ("diaphoresis", "Diaphoresis"),
+    ("tremor", "Tremor"),
+    ("hyperreflexia", "Hyperreflexia"),
+    ("hypertonia", "Hypertonia"),
+    ("temperature_above_38", "Temperature above 38 \u00b0C"),
 ]
-COURSE_LABELS = {7: "7 d", 14: "14 d", 28: "28 d", 90: "90 d", "chronic": "chronic"}
+COURSE_LABELS = {7: "7 d", 14: "14 d", 28: "28 d", 90: "90 d", "chronic": "Chronic"}
 
 # Prolog atoms have to be lower_snake_case; that is its syntax, not how a drug or an
-# enzyme is written. Spelling them out is the view's job, so the table lives here. Only
-# names the general rules below get wrong need an entry.
+# enzyme is written. Spelling them out is the view's job, so these tables live here, and
+# only the names the general rules get wrong need an entry.
 NAMES = {
     "venlafaxine_xr": "venlafaxine XR",
     "st_johns_wort": "St John's wort",
     "mdma": "MDMA",
-    "sert": "SERT",
-    "mao": "MAO",
-    "receptor_5ht2a": "5-HT2A receptor",
 }
+AXES = {"sert": "SERT", "mao": "MAO", "receptor_5ht2a": "5-HT2A receptor"}
 
 
 def label(name):
-    """A Prolog atom as a clinician writes it."""
+    """A drug or enzyme as a clinician writes it, capitalised for a row or a heading."""
     if name in NAMES:
-        return NAMES[name]
-    if re.fullmatch(r"cyp\d\w*", name):      # an enzyme, not cyproheptadine
-        return name.upper()
-    return name.replace("_", " ")
+        spelled = NAMES[name]
+    elif re.fullmatch(r"cyp\d\w*", name):     # an enzyme, not cyproheptadine
+        spelled = name.upper()
+    else:
+        spelled = name.replace("_", " ")
+    return capitalised(spelled)
+
+
+def axis(point):
+    """An axis of the rho table, as it reads inside a sentence."""
+    return AXES.get(point, point.replace("_", " "))
+
+
+def capitalised(text):
+    """First letter up, the rest untouched: MDMA, 74%% and St John's wort survive."""
+    return text[:1].upper() + text[1:]
 
 
 def parse_regimen(rows, phenotypes):
@@ -81,10 +91,10 @@ def format_result(result):
     """The lines for one result block. The verdict decides which lines exist."""
     verdict = result["verdict"]
     head = {
-        "feasible": "feasible",
-        "no_safe_dose": "no safe dose",
-        "gated": "gated - stop serotonergic drugs",
-        "cannot_assess": "cannot assess",
+        "feasible": "Feasible",
+        "no_safe_dose": "No safe dose",
+        "gated": "Gated - stop serotonergic drugs",
+        "cannot_assess": "Cannot assess",
     }[verdict]
     lines = [f"{label(result['drug'])}  -  {head}"]
 
@@ -99,16 +109,16 @@ def format_result(result):
                 f"{point['mg_per_day']:>9.1f} mg/day{mark}"
             )
         if flagged:
-            lines.append("    * beyond the label maximum; k_i is not valid there")
+            lines.append("    * Beyond the label maximum; k_i is not valid there")
     elif verdict == "gated":
         lines.append("    Hunter criteria met; no dose was computed")
     elif verdict == "no_safe_dose":
-        lines.append("    the existing regimen alone already breaks a ceiling,")
+        lines.append("    The existing regimen alone already breaks a ceiling,")
         lines.append("    so no positive dose is feasible")
     elif verdict == "cannot_assess":
         lines.append(f"    {_reason(result['reason'])}")
 
-    lines.extend(f"    {note}" for note in result["notes"])
+    lines.extend(f"    {capitalised(note)}" for note in result["notes"])
     return lines
 
 
@@ -124,7 +134,7 @@ def _reason(reason):
         else:
             moves = (f"bracketing it moves the ceiling {float(span):.2f}x, above the "
                      f"1.75x the model already concedes")
-        return f"{label(agent)} is unmeasured at the {label(point)} axis; {moves}"
+        return f"{label(agent)} is unmeasured at the {axis(point)} axis; {moves}"
     if reason.startswith("unknown_drug("):
         drug = label(reason[len("unknown_drug("):-1])
         return f"{drug} is not representable by this model, so the answer is withheld"
@@ -132,7 +142,7 @@ def _reason(reason):
         drug = label(reason[len("not_dosable("):-1])
         return f"{drug} has no dose-to-exposure mapping, so it cannot take a dose"
     if reason == "beyond_validity":
-        return "the regimen sits beyond the table's validity bound"
+        return "The regimen sits beyond the table's validity bound"
     return reason
 
 
@@ -161,17 +171,19 @@ class Window:
     # --- screen 1 --------------------------------------------------------------------
     def show_existing(self):
         self.shell.clear()
-        self.shell.heading("Existing regimen",
+        self.shell.heading("Patient current status",
                            "Leave a row blank if the patient is not taking it")
         inner = S.scrollable(self.shell.area)
 
         left = tk.Frame(inner, bg=S.CARD)
         left.grid(row=0, column=0, sticky="nw", padx=(18, 40), pady=16)
-        for column, text in enumerate(("drug", "dose mg/day", "course days")):
+        S.label(left, "Currently present drugs", font=(S.HAND, 17, "bold")).grid(
+            row=0, column=0, columnspan=4, sticky="w", pady=(0, 6))
+        for column, text in enumerate(("Drug", "Dose mg/day", "Course days")):
             S.label(left, text, font=(S.BODY, 12, "bold"), fg=S.MUTED).grid(
-                row=0, column=column, sticky="w" if column == 0 else "")
+                row=1, column=column, sticky="w" if column == 0 else "")
 
-        for i, drug in enumerate(self.roster, start=1):
+        for i, drug in enumerate(self.roster, start=2):
             S.label(left, label(drug["drug"])).grid(row=i, column=0, sticky="w", pady=1)
             held = self.form[drug["drug"]]
             if drug["status"] == "dosable":
@@ -183,25 +195,26 @@ class Window:
                 self.rows[drug["drug"]] = {"dose": dose, "course": course}
             else:
                 var = tk.BooleanVar(value=held["present"])
-                ttk.Checkbutton(left, text="present", variable=var).grid(
+                ttk.Checkbutton(left, text="Present", variable=var).grid(
                     row=i, column=1, columnspan=2, sticky="w", padx=6)
                 self.rows[drug["drug"]] = {"present": var}
-            S.label(left, drug["note"], font=(S.BODY, 11, "italic"), fg=S.MUTED,
+            S.label(left, capitalised(drug["note"]), font=(S.BODY, 11, "italic"), fg=S.MUTED,
                     wraplength=330).grid(row=i, column=3, sticky="w", padx=(14, 0))
 
         right = tk.Frame(inner, bg=S.CARD)
         right.grid(row=0, column=1, sticky="nw", pady=16)
-        S.label(right, "Patient", font=(S.HAND, 17, "bold")).pack(anchor="w")
+        S.label(right, "Patient genetics", font=(S.HAND, 17, "bold")).pack(anchor="w")
         for enzyme in PHENOTYPES:
             line = tk.Frame(right, bg=S.CARD)
             line.pack(anchor="w", pady=2)
             S.label(line, label(enzyme), width=9).pack(side="left")
-            var = tk.StringVar(value=self.phenotypes[enzyme])
-            ttk.Combobox(line, textvariable=var, values=PHENOTYPE_VALUES, width=13,
-                         state="readonly").pack(side="left")
+            var = tk.StringVar(value=capitalised(self.phenotypes[enzyme]))
+            ttk.Combobox(line, textvariable=var, width=13, state="readonly",
+                         values=[capitalised(v) for v in PHENOTYPE_VALUES]).pack(side="left")
             self.phenotype_vars[enzyme] = var
 
-        S.label(right, "Signs now", font=(S.HAND, 17, "bold")).pack(anchor="w", pady=(14, 0))
+        S.label(right, "Clinical signs", font=(S.HAND, 17, "bold")).pack(
+            anchor="w", pady=(14, 0))
         for key, text in SIGNS:
             var = tk.BooleanVar(value=self.signs[key])
             ttk.Checkbutton(right, text=text, variable=var).pack(anchor="w")
@@ -248,7 +261,7 @@ class Window:
         """Screen 1's widgets -> plain state, before anything destroys them."""
         for drug, widgets in self.rows.items():
             self.form[drug] = {field: w.get() for field, w in widgets.items()}
-        self.phenotypes = {e: v.get() for e, v in self.phenotype_vars.items()}
+        self.phenotypes = {e: v.get().lower() for e, v in self.phenotype_vars.items()}
         self.signs = {k: v.get() for k, v in self.sign_vars.items()}
 
     def _capture_proposed(self):
