@@ -10,13 +10,16 @@
 
 :- module(solve, [ feasible/4, max_dose/6, frontier/4, frontier_at/5, courses/1,
                    assess/5, roster/1, bracket_span/6,
-                   feasible/5, max_dose/7 ]).
+                   feasible/5, max_dose/7,
+                   assess_json/5, roster_json/1 ]).
 
 :- use_module(library(clpr)).
 :- use_module(drugs).
 :- use_module(chain).
 :- use_module(rho).
 :- use_module(hunter).
+:- use_module(library(http/json)).
+:- use_module(library(yall)).
 
 courses([7, 14, 28, 90, chronic]).
 
@@ -194,3 +197,33 @@ notes(Regimen, Verdict, Frontier, Notes) :-
 binding_note(feasible, Frontier, "dose above the label maximum; k_i is not valid there") :-
     member(point(_, _, beyond_label), Frontier).
 binding_note(feasible, _, "other proposed drugs are held at zero for this ceiling").
+
+% --- the boundary with Python ---------------------------------------------------------
+% Results cross as JSON. pyswip hands compound terms back as text, and reassembling them
+% in Python would mean a Prolog reader in Python; JSON is deserialisation instead, so
+% every number and every verdict is still decided here.
+
+%! assess_json(+Regimen, +Phenotypes, +Signs, +Proposed, -Json) is det.
+assess_json(Regimen, Phenotypes, Signs, Proposed, Json) :-
+    assess(Regimen, Phenotypes, Signs, Proposed, Results),
+    maplist(result_json, Results, Dicts),
+    with_output_to(string(Json), json_write_dict(current_output, Dicts, [width(0)])).
+
+result_json(result(Drug, Verdict, Frontier, Notes),
+            _{drug: Drug, verdict: Name, reason: Reason,
+              frontier: Points, notes: Notes}) :-
+    verdict_json(Verdict, Name, Reason),
+    maplist([point(C, D, F), _{course: C, mg_per_day: D, flag: F}]>>true,
+            Frontier, Points).
+
+verdict_json(cannot_assess(Reason), cannot_assess, Text) :-
+    !, term_string(Reason, Text).
+verdict_json(Verdict, Verdict, null).
+
+%! roster_json(-Json) is det.
+roster_json(Json) :-
+    roster(Entries),
+    maplist([entry(D, S, P, M, N),
+             _{drug: D, status: S, points: P, label_max: M, note: N}]>>true,
+            Entries, Dicts),
+    with_output_to(string(Json), json_write_dict(current_output, Dicts, [width(0)])).
