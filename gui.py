@@ -109,7 +109,11 @@ def format_result(result):
                 f"{point['mg_per_day']:>9.1f} mg/day{mark}"
             )
         if flagged:
-            lines.append("    * Beyond the label maximum; k_i is not valid there")
+            # k_i meant nothing to a reader: the point is that the dose-to-blood-level
+            # fit was made inside the labelled range, so above it the figure is a guess.
+            lines.append("    * Above the label's maximum dose, where the model's "
+                         "dose-to-blood-level fit no longer holds: treat the figure "
+                         "as an extrapolation")
     elif verdict == "gated":
         lines.append("    Hunter criteria met; no dose was computed")
     elif verdict == "no_safe_dose":

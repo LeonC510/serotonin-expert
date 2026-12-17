@@ -75,7 +75,7 @@ def test_label_warning_appears_once_not_twice():
         "frontier": [{"course": 7, "mg_per_day": 41.8, "flag": "beyond_label"}],
         "notes": ["binding constraint at the chronic end: adaptation (rho =< 2.36)"]})
     text = "\n".join(lines)
-    assert text.count("eyond the label maximum") == 1
+    assert text.count("Above the label") == 1
 
 
 def test_binding_constraint_reaches_the_reader():
@@ -159,3 +159,12 @@ def test_a_note_starting_with_an_initialism_or_a_figure_is_left_alone():
         "notes": ["MAO inhibition assumed near-complete", "74% MAO-A occupancy"]})
     assert "    MAO inhibition assumed near-complete" in lines
     assert "    74% MAO-A occupancy" in lines
+
+
+def test_the_label_footnote_says_what_it_means_without_naming_a_constant():
+    lines = gui.format_result({
+        "drug": "sertraline", "verdict": "feasible", "reason": None, "notes": [],
+        "frontier": [{"course": 7, "mg_per_day": 223.5, "flag": "beyond_label"}]})
+    footnote = next(line for line in lines if line.strip().startswith("*"))
+    assert "k_i" not in footnote
+    assert "extrapolation" in footnote and "label" in footnote
