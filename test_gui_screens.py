@@ -159,8 +159,12 @@ def test_a_capitalised_phenotype_still_reaches_prolog_in_atom_form(window):
     assert window._read_phenotypes() == {"cyp2c19": "poor"}
 
 
-def test_screen_one_capitalises_the_note_column_and_the_present_box(window):
-    texts = heading_texts(window)
-    assert "Assumed absent; no effect modelled" in texts
-    assert "Dose and course; SERT occupancy from Meyer et al. 2004" in texts
-    assert "Present" in texts
+def test_screen_one_capitalises_the_present_box(window):
+    assert "Present" in heading_texts(window)
+
+
+def test_the_drug_table_carries_no_provenance_column(window):
+    """The notes belong with the answer, not beside every empty row."""
+    texts = " ".join(heading_texts(window))
+    for note in ("Dose and course", "Assumed absent", "MAO inhibition assumed"):
+        assert note not in texts, note

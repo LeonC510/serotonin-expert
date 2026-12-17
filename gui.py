@@ -178,7 +178,7 @@ class Window:
         left = tk.Frame(inner, bg=S.CARD)
         left.grid(row=0, column=0, sticky="nw", padx=(18, 40), pady=16)
         S.label(left, "Currently present drugs", font=(S.HAND, 17, "bold")).grid(
-            row=0, column=0, columnspan=4, sticky="w", pady=(0, 6))
+            row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
         for column, text in enumerate(("Drug", "Dose mg/day", "Course days")):
             S.label(left, text, font=(S.BODY, 12, "bold"), fg=S.MUTED).grid(
                 row=1, column=column, sticky="w" if column == 0 else "")
@@ -198,8 +198,6 @@ class Window:
                 ttk.Checkbutton(left, text="Present", variable=var).grid(
                     row=i, column=1, columnspan=2, sticky="w", padx=6)
                 self.rows[drug["drug"]] = {"present": var}
-            S.label(left, capitalised(drug["note"]), font=(S.BODY, 11, "italic"), fg=S.MUTED,
-                    wraplength=330).grid(row=i, column=3, sticky="w", padx=(14, 0))
 
         right = tk.Frame(inner, bg=S.CARD)
         right.grid(row=0, column=1, sticky="nw", pady=16)
