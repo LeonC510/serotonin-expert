@@ -73,3 +73,52 @@ test(sert_and_mao_are_independent) :-
     abs(S - 0.8) < 0.01, abs(M - 0.99) < 1.0e-6.
 
 :- end_tests(chain_axes).
+:- begin_tests(chain_ceilings).
+
+test(antagonist_factor_is_one_when_class_7_is_absent) :-
+    chain:antagonist_factor([], [], F), abs(F - 1.0) < 1.0e-9.
+
+test(assumed_absent_cyproheptadine_changes_nothing) :-
+    chain:antagonist_factor([present(cyproheptadine)], [], F), abs(F - 1.0) < 1.0e-9.
+
+test(x_equals_rho_under_decision_2) :-
+    chain:toxicity_index(3.0, [], [], X), abs(X - 3.0) < 1.0e-9.
+
+test(course_factors, forall(member(Course-Expect,
+        [7-0.32968, 14-0.55067, 28-0.79810, 90-0.99416, chronic-1.0]))) :-
+    chain:course_factor(Course, F), abs(F - Expect) < 1.0e-4.
+
+% §5.2's published ceiling on rho per course
+test(adaptation_ceiling_by_course, forall(member(Course-Expect,
+        [7-5.129, 14-3.472, 28-2.706, 90-2.369, chronic-2.361]))) :-
+    chain:course_factor(Course, F),
+    Ceiling is 1 + 1.361/F,
+    abs(Ceiling - Expect) < 0.005.
+
+test(chronic_adaptation_binds_before_toxicity) :-
+    \+ ( chain:ceilings(3.0, 3.0, chronic) ),      % rho 3.0 passes X=<4.8 but not rho=<2.361
+    chain:ceilings(2.0, 2.0, chronic).
+
+test(short_course_tolerates_more) :-
+    chain:ceilings(4.0, 4.0, 7),
+    \+ chain:ceilings(4.0, 4.0, chronic).
+
+test(toxicity_still_binds_on_a_short_course) :-
+    \+ chain:ceilings(6.0, 6.0, 7).
+
+% Review Focus 5: a 0-1 day course leaves only the toxicity ceiling
+test(one_day_course_leaves_only_the_toxicity_ceiling) :-
+    chain:ceilings(4.7, 4.7, 1),
+    \+ chain:ceilings(4.9, 4.9, 1).
+
+test(zero_day_course_imposes_no_adaptation_ceiling) :-
+    chain:course_factor(0, F), abs(F) < 1.0e-9,
+    chain:ceilings(4.7, 4.7, 0).
+
+% the ceilings must sit in the store as constraints, not be evaluated and discarded:
+% posting them on a free variable has to make a later contradicting bound fail
+test(ceilings_hold_as_constraints_on_a_free_variable) :-
+    \+ ( { R > 0 }, chain:ceilings(R, R, chronic), { R > 2.4 } ),
+    ( { R2 > 0 }, chain:ceilings(R2, R2, chronic), { R2 > 2.0 } ).
+
+:- end_tests(chain_ceilings).

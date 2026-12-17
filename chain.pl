@@ -4,7 +4,9 @@
 %   present(Name)          a present_only drug, at its stated occupancy
 %   override(Point, Value) pins an axis, used for bracketing and the sweeps
 
-:- module(chain, [ exposure/4, engagement/5, axis_values/6 ]).
+:- module(chain, [ exposure/4, engagement/5, axis_values/6,
+                   antagonist_factor/3, toxicity_index/4,
+                   course_factor/2, ceilings/3, ceilings/4 ]).
 
 :- use_module(library(clpr)).
 :- use_module(drugs).
@@ -80,3 +82,43 @@ axis_values(Regimen, Phenotypes, Sert, Mao, Blockade, Efflux) :-
 efflux_term(present(Drug), E0, E) :- !,
     ( occupancy(Drug, releaser, V) -> E is E0 + V ; E = E0 ).
 efflux_term(_, E, E).
+
+% --- §4.4 toxicity index -------------------------------------------------------------
+
+%! antagonist_factor(+Regimen, +Phenotypes, -Factor) is det.
+%  §4.4's 5-HT2A antagonist term, clamped to (0, 1]. A 5-HT2A antagonist may lower X; it
+%  may never raise the permitted dose of anything else. Reversing established toxicity is
+%  a different claim from licensing a higher dose in advance, and an uncapped term would
+%  recommend more SSRI because the patient is on an antipsychotic.
+antagonist_factor(Regimen, Phenotypes, Factor) :-
+    engagement(receptor_5ht2a, Regimen, Phenotypes, Occupancy, _),
+    { Factor =:= min(1, 1 - Occupancy) }.
+
+%! toxicity_index(+Rho, +Regimen, +Phenotypes, -X) is det.
+%  §4.4 option 2, adopted per design doc decision 2: X = rho, with the receptor-acting
+%  class entering here rather than through rho. The agonist term of §4.4's full form is
+%  omitted because no drug in the roster is a 5-HT2A agonist.
+toxicity_index(Rho, Regimen, Phenotypes, X) :-
+    antagonist_factor(Regimen, Phenotypes, Factor),
+    { X =:= Rho * Factor }.
+
+% --- §4.5 adaptation, §5.1 and §5.2 ceilings -----------------------------------------
+
+%! course_factor(+Course, -F) is det.
+%  §4.5: 1 - exp(-T/tau_adapt), tau_adapt = 17.5 days, the midpoint of the 14-21 day
+%  range anchored to the clinical onset delay of SSRIs. Chronic is the limit, 1.
+course_factor(chronic, 1.0) :- !.
+course_factor(Days, F) :- F is 1 - exp(-Days/17.5).
+
+%! ceilings(+X, +Rho, +Course) is semidet.
+%  §5.1 X =< X_max, and §5.2 (rho-1)*(1-exp(-T/tau)) =< rho_ref - 1. g cancels out of the
+%  adaptation constraint because both sides carry one factor of it (§4.5).
+%  For chronic courses §5.2 is the tighter of the two, in every regimen measured.
+ceilings(X, Rho, Course) :- ceilings(X, Rho, Course, 4.8).
+
+%! ceilings(+X, +Rho, +Course, +XMax) is semidet.
+%  XMax is a parameter so the §5.1 calibration bracket (4.26 to 5.40) can be swept.
+ceilings(X, Rho, Course, XMax) :-
+    course_factor(Course, F),
+    { X =< XMax },
+    { (Rho - 1) * F =< 1.361 }.
