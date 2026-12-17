@@ -115,3 +115,20 @@ test(roster_covers_every_drug) :-
 :- end_tests(solve_verdicts).
 :- use_module(library(plunit)).
 :- use_module(solve).
+
+:- begin_tests(solve_offgrid_regimen).
+
+% Review Focus 1, reached from the regimen rather than from the dose: two irreversible
+% MAOIs pool to theta = 0.995, past the mao axis's top level of 0.99, so the regimen
+% itself is off the grid. The program must decline rather than extrapolate.
+test(two_irreversible_maoi_leave_the_grid) :-
+    \+ solve:feasible([present(phenelzine), present(tranylcypromine)], [], chronic, _).
+
+test(one_irreversible_maoi_is_on_the_grid) :-
+    solve:feasible([present(phenelzine)], [], chronic, _).
+
+test(leaving_the_grid_is_reported_as_no_safe_dose_not_a_number) :-
+    solve:assess([present(phenelzine), present(tranylcypromine)], [], [], [sertraline],
+                 [result(sertraline, no_safe_dose, [], _)]).
+
+:- end_tests(solve_offgrid_regimen).
