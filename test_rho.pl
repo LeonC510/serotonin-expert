@@ -1,6 +1,7 @@
 % run with: swipl -g run_tests -t halt test_rho.pl
 
 :- use_module(library(plunit)).
+:- use_module(library(clpr)).
 :- use_module(rho).
 
 set_nth0(0, [_|T], V, [V|T]).
@@ -58,3 +59,53 @@ test(bad_baseline_throws) :-
     rho:load_rho('rho.csv').
 
 :- end_tests(rho_table).
+
+:- begin_tests(rho_interpolation).
+
+test(grid_points_return_their_own_value, forall(member(c(S,M,B,E,Expect),
+        [ c(0.95, 0.0,  0.0, 0.0, 4.26413),
+          c(0.80, 0.0,  0.0, 0.0, 2.36127),
+          c(0.90, 0.90, 0.0, 0.0, 5.3979),
+          c(0.80, 0.0,  1.0, 0.0, 4.41406),
+          c(0.95, 0.90, 1.0, 0.0, 29.8304) ]))) :-
+    rho:rho_at(S, M, B, E, R, _), abs(R - Expect) < 0.001.
+
+test(baseline_grid_point) :- rho:rho_at(0.0,0.0,0.0,0.0,R,0), abs(R-1.0) < 1.0e-6.
+
+% between two levels the result is between the two corner values, and monotone
+test(interpolates_between_levels) :-
+    rho:rho_at(0.80,  0.0, 0.0, 0.0, Lo,  _),
+    rho:rho_at(0.85,  0.0, 0.0, 0.0, Hi,  _),
+    rho:rho_at(0.825, 0.0, 0.0, 0.0, Mid, _),
+    Lo < Mid, Mid < Hi.
+
+test(interpolates_in_log_space) :-
+    rho:rho_at(0.80,  0.0, 0.0, 0.0, Lo,  _),
+    rho:rho_at(0.85,  0.0, 0.0, 0.0, Hi,  _),
+    rho:rho_at(0.825, 0.0, 0.0, 0.0, Mid, _),
+    abs(Mid - sqrt(Lo*Hi)) < 1.0e-6.   % midpoint of a log-linear fit is the geometric mean
+
+% Review Focus 1: above the top level the lookup fails rather than extrapolating.
+% theta saturates at 1 but the sert axis stops at 0.99, so this case is reachable.
+test(above_top_level_fails) :-
+    \+ rho:rho_at(0.995, 0.0, 0.0, 0.0, _, _),
+    \+ rho:rho_at(0.0, 0.0, 0.0, 900.0, _, _).
+
+test(negative_axis_fails) :- \+ rho:rho_at(-0.1, 0.0, 0.0, 0.0, _, _).
+
+% a cell inherits the flag from any of its 16 corners, so the flag spreads one cell
+% *below* the lowest flagged grid row on each axis. Locate a flagged row rather than
+% hardcoding one: which rows carry the flag is a property of the table.
+test(a_cell_is_flagged_if_any_corner_is) :-
+    rho:rho_grid(S, M, B, E, _, 1),
+    rho:axis(0, Ss), nth0(I, Ss, S), I > 0, J is I - 1, nth0(J, Ss, Below),
+    Mid is (S + Below)/2,
+    rho:rho_at(Mid, M, B, E, _, 1), !.
+
+test(an_unflagged_cell_is_not_flagged) :-
+    rho:rho_at(0.3, 0.3, 0.0, 0.0, _, 0).
+
+test(rho_is_a_clpr_variable) :-
+    rho:rho_at(0.80, 0.0, 0.0, 0.0, R, _), { R > 2.0, R < 2.5 }.
+
+:- end_tests(rho_interpolation).
