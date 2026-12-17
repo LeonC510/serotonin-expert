@@ -122,3 +122,27 @@ test(ceilings_hold_as_constraints_on_a_free_variable) :-
     ( { R2 > 0 }, chain:ceilings(R2, R2, chronic), { R2 > 2.0 } ).
 
 :- end_tests(chain_ceilings).
+
+:- begin_tests(chain_binding).
+
+% §5.2's central finding: for chronic courses adaptation is the tighter ceiling, and for
+% short courses the toxicity ceiling of §5.1 takes over. A report that presents
+% X_max = 4.8 as the centrepiece while every chronic answer comes from §5.2 has
+% misdescribed its own program, so the program says which one bound.
+test(adaptation_binds_at_the_chronic_end) :-
+    chain:binding_constraint(chronic, Which, Ceiling),
+    Which == adaptation, abs(Ceiling - 2.361) < 0.01.
+
+test(toxicity_binds_at_seven_days) :-
+    chain:binding_constraint(7, Which, Ceiling),
+    Which == toxicity, abs(Ceiling - 4.8) < 1.0e-9.
+
+test(twentyeight_days_is_adaptation_bound) :-
+    chain:binding_constraint(28, adaptation, Ceiling),
+    abs(Ceiling - 2.706) < 0.01.
+
+% a course of zero days has an adaptation factor of zero; the ceiling must not divide by it
+test(zero_day_course_does_not_divide_by_zero) :-
+    chain:binding_constraint(0, toxicity, 4.8).
+
+:- end_tests(chain_binding).

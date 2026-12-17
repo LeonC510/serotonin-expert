@@ -132,3 +132,18 @@ test(leaving_the_grid_is_reported_as_no_safe_dose_not_a_number) :-
                  [result(sertraline, no_safe_dose, [], _)]).
 
 :- end_tests(solve_offgrid_regimen).
+
+:- begin_tests(solve_notes).
+
+% the label warning belongs to the flagged frontier point, which already carries it; a
+% note repeating it printed the same sentence twice in the results view
+test(notes_do_not_repeat_the_label_warning) :-
+    solve:assess([], [], [], [sertraline], [result(_, feasible, F, Notes)]),
+    once(member(point(_, _, beyond_label), F)),
+    forall(member(N, Notes), \+ sub_string(N, _, _, _, "label maximum")).
+
+test(notes_name_the_binding_constraint) :-
+    solve:assess([], [], [], [sertraline], [result(_, feasible, _, Notes)]),
+    once(( member(N, Notes), sub_string(N, _, _, _, "binding constraint") )).
+
+:- end_tests(solve_notes).

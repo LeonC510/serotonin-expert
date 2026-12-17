@@ -6,7 +6,8 @@
 
 :- module(chain, [ exposure/4, engagement/5, axis_values/6,
                    antagonist_factor/3, toxicity_index/4,
-                   course_factor/2, ceilings/3, ceilings/4 ]).
+                   course_factor/2, ceilings/3, ceilings/4,
+                   binding_constraint/3 ]).
 
 :- use_module(library(clpr)).
 :- use_module(drugs).
@@ -122,3 +123,17 @@ ceilings(X, Rho, Course, XMax) :-
     course_factor(Course, F),
     { X =< XMax },
     { (Rho - 1) * F =< 1.361 }.
+
+%! binding_constraint(+Course, -Which, -RhoCeiling) is det.
+%  Which of the two ceilings is the active one at this course, and where it sits in rho.
+%  §5.2's point, and the program should not make the reader derive it: for chronic courses
+%  the adaptation ceiling is tighter than the toxicity ceiling, so a report that presents
+%  X_max = 4.8 as its centrepiece while every chronic answer comes from §5.2 has
+%  misdescribed its own program. A course of 0 days has no adaptation ceiling at all.
+binding_constraint(Course, Which, Ceiling) :-
+    course_factor(Course, F),
+    (   F > 0.0,
+        Adaptation is 1 + 1.361 / F,
+        Adaptation =< 4.8
+    ->  Which = adaptation, Ceiling = Adaptation
+    ;   Which = toxicity,   Ceiling = 4.8 ).

@@ -194,8 +194,12 @@ notes(Regimen, Verdict, Frontier, Notes) :-
     findall(N, binding_note(Verdict, Frontier, N), Binding),
     append(Presence, Binding, Notes).
 
-binding_note(feasible, Frontier, "dose above the label maximum; k_i is not valid there") :-
-    member(point(_, _, beyond_label), Frontier).
+% The flagged frontier point already carries the label warning; repeating it here printed
+% the same sentence twice.
+binding_note(feasible, _, Note) :-
+    chain:binding_constraint(chronic, Which, Ceiling),
+    format(string(Note),
+           "binding constraint at the chronic end: ~w (rho =< ~2f)", [Which, Ceiling]).
 binding_note(feasible, _, "other proposed drugs are held at zero for this ceiling").
 
 % --- the boundary with Python ---------------------------------------------------------
