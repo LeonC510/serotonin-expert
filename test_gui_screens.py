@@ -86,7 +86,7 @@ def test_recalculating_after_going_back_gives_the_same_answer(window):
 def test_an_invalid_dose_keeps_you_on_the_existing_screen(window):
     fill(window, "sertraline", "abc")
     window.advance()
-    assert "sertraline" in window.shell.status.cget("text")
+    assert "Sertraline" in window.shell.status.cget("text")
     assert window.rows["sertraline"]["dose"].get() == "abc"
 
 

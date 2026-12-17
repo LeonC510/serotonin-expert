@@ -140,11 +140,11 @@ test(leaving_the_grid_is_reported_as_no_safe_dose_not_a_number) :-
 test(notes_do_not_repeat_the_label_warning) :-
     solve:assess([], [], [], [sertraline], [result(_, feasible, F, Notes)]),
     once(member(point(_, _, beyond_label), F)),
-    forall(member(N, Notes), \+ sub_string(N, _, _, _, "label maximum")).
+    forall(member(note(_, N), Notes), \+ sub_string(N, _, _, _, "label maximum")).
 
-test(notes_name_the_binding_constraint) :-
+test(notes_say_which_limit_a_long_course_runs_into) :-
     solve:assess([], [], [], [sertraline], [result(_, feasible, _, Notes)]),
-    once(( member(N, Notes), sub_string(N, _, _, _, "binding constraint") )).
+    once(( member(note(_, N), Notes), sub_string(N, _, _, _, "limit comes from") )).
 
 :- end_tests(solve_notes).
 
@@ -199,6 +199,37 @@ test(another_drugs_entered_dose_is_still_held) :-
 test(superseding_is_declared_in_the_notes) :-
     solve:assess([dose(sertraline, 30.0)], [], [], [sertraline],
                  [result(_, feasible, _, Notes)]),
-    once(( member(N, Notes), sub_string(N, _, _, _, "replaces") )).
+    once(( member(note(_, N), Notes), sub_string(N, _, _, _, "replaces") )).
 
 :- end_tests(solve_drug_in_both).
+
+:- begin_tests(solve_note_attribution).
+
+% Two MAO inhibitors printed the same sentence twice with nothing to say which drug each
+% line was about, and a bracketed drug's note repeated the cannot-assess reason word for
+% word. A note now carries the drug it is about, or none when it is about the answer.
+test(a_presence_note_names_its_drug) :-
+    solve:assess([present(phenelzine)], [], [], [sertraline],
+                 [result(_, _, _, Notes)]),
+    memberchk(note(phenelzine, _), Notes).
+
+test(two_drugs_with_the_same_note_are_told_apart) :-
+    solve:assess([present(cyproheptadine), present(sumatriptan)], [], [], [sertraline],
+                 [result(_, _, _, Notes)]),
+    memberchk(note(cyproheptadine, _), Notes),
+    memberchk(note(sumatriptan, _), Notes).
+
+test(a_note_about_the_answer_names_no_drug) :-
+    solve:assess([], [], [], [sertraline], [result(_, _, _, Notes)]),
+    memberchk(note(none, _), Notes).
+
+% the reason already says it in full; saying it again under the answer is noise
+test(a_bracketed_drug_adds_no_note) :-
+    solve:assess([present(mdma)], [], [], [sertraline], [result(_, _, _, Notes)]),
+    \+ memberchk(note(mdma, _), Notes).
+
+test(an_unknown_drug_adds_no_note) :-
+    solve:assess([present(tramadol)], [], [], [sertraline], [result(_, _, _, Notes)]),
+    \+ memberchk(note(tramadol, _), Notes).
+
+:- end_tests(solve_note_attribution).

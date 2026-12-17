@@ -31,7 +31,14 @@ NAMES = {
     "st_johns_wort": "St John's wort",
     "mdma": "MDMA",
 }
-AXES = {"sert": "SERT", "mao": "MAO", "receptor_5ht2a": "5-HT2A receptor"}
+# What each axis of the model is, said as an effect a prescriber can picture.
+EFFECTS = {
+    "sert": "blocks serotonin reuptake",
+    "mao": "blocks MAO",
+    "autoreceptor": "blocks serotonin autoreceptors",
+    "releaser": "releases serotonin",
+    "receptor_5ht2a": "blocks serotonin receptors",
+}
 
 
 def label(name):
@@ -45,9 +52,9 @@ def label(name):
     return capitalised(spelled)
 
 
-def axis(point):
-    """An axis of the rho table, as it reads inside a sentence."""
-    return AXES.get(point, point.replace("_", " "))
+def effect(point):
+    """What the model measures at this point, as a verb phrase."""
+    return EFFECTS.get(point, "acts on serotonin")
 
 
 def capitalised(text):
@@ -78,10 +85,10 @@ def parse_regimen(rows, phenotypes):
         try:
             mg = float(text)
         except ValueError:
-            errors.append(f"{drug}: dose must be a number, not {text!r}")
+            errors.append(f"{label(drug)}: dose must be a number, not {text!r}")
             continue
         if mg <= 0:
-            errors.append(f"{drug}: dose must be greater than zero")
+            errors.append(f"{label(drug)}: dose must be greater than zero")
             continue
         regimen.append(("dose", drug, mg))
     return ([] if errors else regimen), errors
@@ -91,9 +98,9 @@ def format_result(result):
     """The lines for one result block. The verdict decides which lines exist."""
     verdict = result["verdict"]
     head = {
-        "feasible": "Feasible",
+        "feasible": "Dose found",
         "no_safe_dose": "No safe dose",
-        "gated": "Gated - stop serotonergic drugs",
+        "gated": "Stop serotonergic drugs",
         "cannot_assess": "Cannot assess",
     }[verdict]
     lines = [f"{label(result['drug'])}  -  {head}"]
@@ -115,38 +122,51 @@ def format_result(result):
                          "dose-to-blood-level fit no longer holds: treat the figure "
                          "as an extrapolation")
     elif verdict == "gated":
-        lines.append("    Hunter criteria met; no dose was computed")
+        lines.append("    The signs ticked meet the Hunter criteria for serotonin")
+        lines.append("    toxicity, so no dose was worked out")
     elif verdict == "no_safe_dose":
-        lines.append("    The existing regimen alone already breaks a ceiling,")
-        lines.append("    so no positive dose is feasible")
+        lines.append("    The drugs already taken pass a safety limit on their own,")
+        lines.append("    so no dose of this one is safe - not even the smallest")
     elif verdict == "cannot_assess":
         lines.append(f"    {_reason(result['reason'])}")
 
-    lines.extend(f"    {capitalised(note)}" for note in result["notes"])
+    lines.extend(f"    {_note(note)}" for note in result["notes"])
     return lines
 
 
+def _note(note):
+    """A note about a drug is prefixed with it, so two drugs carrying the same note are
+    told apart; one about the answer stands alone."""
+    if note["drug"] is None:
+        return capitalised(note["text"])
+    return f"{label(note['drug'])}: {note['text']}"
+
+
 def _reason(reason):
-    """Render cannot_assess's reason. The 1.75x is named so the user can weigh it."""
+    """Why no dose was worked out, in terms of what the prescriber can do about it. The
+    fold-change is named so the reader can judge how much is being left open."""
     if reason is None:
         return "no reason given"
     if reason.startswith("bracket("):
         agent, point, span = (p.strip() for p in reason[len("bracket("):-1].split(","))
         if span == "unbounded":
-            moves = ("one end of that interval leaves no safe dose at all, so any "
-                     "assumption would pick the answer")
+            moves = ("at the strong end of that range no dose at all would be safe, "
+                     "so the answer would be whatever was assumed")
         else:
-            moves = (f"bracketing it moves the ceiling {float(span):.2f}x, above the "
-                     f"1.75x the model already concedes")
-        return f"{label(agent)} is unmeasured at the {axis(point)} axis; {moves}"
+            moves = (f"assuming the weak or the strong end changes the maximum dose "
+                     f"{float(span):.2f}-fold, more than the model's own margin of "
+                     f"error, so no single figure can be defended")
+        return f"{label(agent)} {effect(point)} by an amount no one has measured, and {moves}"
     if reason.startswith("unknown_drug("):
         drug = label(reason[len("unknown_drug("):-1])
-        return f"{drug} is not representable by this model, so the answer is withheld"
+        return (f"{drug} is listed as currently taken and this model holds no data for "
+                f"it, so no dose can be worked out while it is there")
     if reason.startswith("not_dosable("):
         drug = label(reason[len("not_dosable("):-1])
-        return f"{drug} has no dose-to-exposure mapping, so it cannot take a dose"
+        return f"The model cannot turn a dose of {drug} into a blood level"
     if reason == "beyond_validity":
-        return "The regimen sits beyond the table's validity bound"
+        return ("The drugs already taken push the model past the range it was tested "
+                "over, so any figure would be a guess")
     return reason
 
 
@@ -286,7 +306,7 @@ class Window:
     def show_results(self, results, anything_proposed):
         self.shell.clear()
         self.shell.heading("Maximum safe dose",
-                           "Each ceiling is computed with the other proposed drugs at zero")
+                           "The largest dose the model can call safe, by course length")
         inner = S.scrollable(self.shell.area)
         if not anything_proposed:
             S.label(inner, "Nothing was selected to prescribe, so there is nothing to "

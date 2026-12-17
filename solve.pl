@@ -132,10 +132,10 @@ assess_one(Regimen, Phenotypes, Signs, Drug, result(Drug, Verdict, Frontier, Not
 
 own_dose(Drug, dose(Drug, _)).
 
-superseded_note(Regimen, Drug, Note) :-
+superseded_note(Regimen, Drug, note(none, Note)) :-
     memberchk(dose(Drug, Entered), Regimen),
     format(string(Note),
-           "the ceiling above is a total daily dose and replaces the ~w mg already entered",
+           "the dose above is the whole daily dose and replaces the ~w mg already entered",
            [Entered]).
 
 % The seven checks, in order, first match winning. The order is the safety argument, so
@@ -213,17 +213,29 @@ span_exceeds_threshold(Span) :- bracket_threshold(Threshold), Span > Threshold.
 % named with what its presence actually did: ticking cyproheptadine changes nothing, and
 % a user who cannot see that would reasonably assume it did.
 notes(Regimen, Verdict, Frontier, Notes) :-
-    findall(N, ( member(present(D), Regimen), note(D, N) ), Presence),
-    findall(N, binding_note(Verdict, Frontier, N), Binding),
+    findall(note(D, N),
+            ( member(present(D), Regimen), note(D, N), \+ explained_by(Verdict, D) ),
+            Presence),
+    findall(note(none, N), binding_note(Verdict, Frontier, N), Binding),
     append(Presence, Binding, Notes).
+
+% A drug the verdict already explains in full gets no second line under the answer: the
+% bracketing reason and the note said the same thing twice.
+explained_by(cannot_assess(bracket(Drug, _, _)), Drug).
+explained_by(cannot_assess(unknown_drug(Drug)), Drug).
 
 % The flagged frontier point already carries the label warning; repeating it here printed
 % the same sentence twice.
 binding_note(feasible, _, Note) :-
-    chain:binding_constraint(chronic, Which, Ceiling),
-    format(string(Note),
-           "binding constraint at the chronic end: ~w (rho =< ~2f)", [Which, Ceiling]).
-binding_note(feasible, _, "other proposed drugs are held at zero for this ceiling").
+    chain:binding_constraint(chronic, Which, _),
+    limit_in_words(Which, Words),
+    format(string(Note), "over a long course the limit comes from ~w", [Words]).
+binding_note(feasible, _, "this assumes none of the other drugs you ticked are given").
+
+% The reader cannot act on which inequality bound first, but they can act on knowing that
+% a long course is limited by how much the body adapts rather than by immediate toxicity.
+limit_in_words(adaptation, "how far the body can adapt, not from immediate toxicity").
+limit_in_words(toxicity,   "immediate toxicity").
 
 % --- the boundary with Python ---------------------------------------------------------
 % Results cross as JSON. pyswip hands compound terms back as text, and reassembling them
@@ -238,10 +250,16 @@ assess_json(Regimen, Phenotypes, Signs, Proposed, Json) :-
 
 result_json(result(Drug, Verdict, Frontier, Notes),
             _{drug: Drug, verdict: Name, reason: Reason,
-              frontier: Points, notes: Notes}) :-
+              frontier: Points, notes: NoteDicts}) :-
     verdict_json(Verdict, Name, Reason),
     maplist([point(C, D, F), _{course: C, mg_per_day: D, flag: F}]>>true,
-            Frontier, Points).
+            Frontier, Points),
+    maplist(note_json, Notes, NoteDicts).
+
+% A note about the answer belongs to no drug; one about a drug carries it, so the view can
+% spell the name and the reader can tell two identical notes apart.
+note_json(note(none, Text), _{drug: null, text: Text}) :- !.
+note_json(note(Drug, Text), _{drug: Drug, text: Text}).
 
 verdict_json(cannot_assess(Reason), cannot_assess, Text) :-
     !, term_string(Reason, Text).

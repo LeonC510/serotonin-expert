@@ -1,3 +1,4 @@
+import re
 import gui
 
 def test_blank_row_is_not_taken():
@@ -14,7 +15,7 @@ def test_course_without_dose_is_not_taken():
 
 def test_non_numeric_dose_is_an_error():
     regimen, errors = gui.parse_regimen({"sertraline": {"dose": "fifty", "course": ""}}, {})
-    assert regimen == [] and len(errors) == 1 and "sertraline" in errors[0]
+    assert regimen == [] and len(errors) == 1 and "Sertraline" in errors[0]
 
 def test_negative_and_zero_doses_are_errors():
     for bad in ("-10", "0"):
@@ -37,9 +38,10 @@ def test_feasible_block_shows_the_frontier_and_flags_the_label():
         "drug": "sertraline", "verdict": "feasible", "reason": None,
         "frontier": [{"course": 7, "mg_per_day": 262.7, "flag": "beyond_label"},
                      {"course": "chronic", "mg_per_day": 36.4, "flag": "ok"}],
-        "notes": ["binding constraint: adaptation (rho <= 2.36)"]})
+        "notes": [{"drug": None, "text": "over a long course the limit comes from "
+                                         "how far the body can adapt"}]})
     text = "\n".join(lines)
-    assert "Sertraline" in text and "Feasible" in text
+    assert "Sertraline" in text and "Dose found" in text
     assert "262.7" in text and "36.4" in text
     assert "label" in text.lower()
 
@@ -49,7 +51,7 @@ def test_cannot_assess_names_the_agent_and_the_span():
         "reason": "bracket(pindolol,autoreceptor,2.78)",
         "frontier": [], "notes": []})
     text = "\n".join(lines)
-    assert "Pindolol" in text and "2.78" in text and "1.75" in text
+    assert "Pindolol" in text and "2.78" in text
 
 def test_gated_block_computes_no_dose():
     lines = gui.format_result({"drug": "sertraline", "verdict": "gated",
@@ -65,15 +67,16 @@ def test_no_safe_dose_is_not_cannot_assess():
     assert a != b
     # and each says why, since "no safe dose" and "cannot assess" are the two the
     # specification insists must never be merged
-    assert "breaks a ceiling" in a
-    assert "Tramadol" in b and "not representable" in b
+    assert "pass a safety limit" in a
+    assert "Tramadol" in b and "no data for it" in b
 
 
 def test_label_warning_appears_once_not_twice():
     lines = gui.format_result({
         "drug": "citalopram", "verdict": "feasible", "reason": None,
         "frontier": [{"course": 7, "mg_per_day": 41.8, "flag": "beyond_label"}],
-        "notes": ["binding constraint at the chronic end: adaptation (rho =< 2.36)"]})
+        "notes": [{"drug": None, "text": "over a long course the limit comes from "
+                                         "how far the body can adapt"}]})
     text = "\n".join(lines)
     assert text.count("Above the label") == 1
 
@@ -82,8 +85,9 @@ def test_binding_constraint_reaches_the_reader():
     lines = gui.format_result({
         "drug": "sertraline", "verdict": "feasible", "reason": None,
         "frontier": [{"course": "chronic", "mg_per_day": 36.3, "flag": "ok"}],
-        "notes": ["binding constraint at the chronic end: adaptation (rho =< 2.36)"]})
-    assert any("adaptation" in line for line in lines)
+        "notes": [{"drug": None, "text": "over a long course the limit comes from "
+                                         "how far the body can adapt"}]})
+    assert any("adapt" in line for line in lines)
 
 
 def test_unbounded_bracket_renders_without_crashing():
@@ -92,8 +96,8 @@ def test_unbounded_bracket_renders_without_crashing():
         "reason": "bracket(mdma,releaser,unbounded)",
         "frontier": [], "notes": []})
     text = "\n".join(lines)
-    assert "MDMA" in text and "releaser" in text
-    assert "no safe dose at all" in text or "unbounded" in text
+    assert "MDMA" in text and "releases serotonin" in text
+    assert "no dose at all would be safe" in text
     assert "Inf" not in text
 
 
@@ -122,16 +126,16 @@ def test_results_block_names_the_drug_readably():
     lines = gui.format_result({
         "drug": "venlafaxine_xr", "verdict": "feasible", "reason": None, "notes": [],
         "frontier": [{"course": "chronic", "mg_per_day": 12.0, "flag": "ok"}]})
-    assert lines[0].startswith("Venlafaxine XR  -  Feasible")
+    assert lines[0].startswith("Venlafaxine XR  -  Dose found")
 
 
 def test_reason_names_the_bracketed_agent_and_axis_readably():
     text = gui._reason("bracket(mdma,releaser,unbounded)")
-    assert text.startswith("MDMA is unmeasured at the releaser axis")
+    assert text.startswith("MDMA releases serotonin by an amount no one has measured")
 
 
 def test_reason_names_an_unknown_drug_readably():
-    assert gui._reason("unknown_drug(st_johns_wort)").startswith("St John's wort is not")
+    assert gui._reason("unknown_drug(st_johns_wort)").startswith("St John's wort is listed")
 
 
 def test_label_does_not_mistake_a_drug_for_an_enzyme():
@@ -139,26 +143,28 @@ def test_label_does_not_mistake_a_drug_for_an_enzyme():
     assert gui.label("cyproheptadine") == "Cyproheptadine"
 
 
-def test_an_axis_name_stays_lower_case_inside_a_sentence():
-    """label/1 capitalises for a heading; an axis is a word in a sentence."""
+def test_an_effect_reads_as_a_verb_phrase_inside_a_sentence():
+    """label/1 capitalises for a heading; the effect is a clause in a sentence."""
     text = gui._reason("bracket(pindolol,autoreceptor,2.78)")
-    assert "the autoreceptor axis" in text
+    assert text.startswith("Pindolol blocks serotonin autoreceptors")
 
 
-def test_a_note_from_prolog_is_capitalised():
-    lines = gui.format_result({
-        "drug": "sertraline", "verdict": "feasible", "reason": None,
-        "frontier": [{"course": "chronic", "mg_per_day": 36.3, "flag": "ok"}],
-        "notes": ["assumed absent; no effect modelled"]})
-    assert "    Assumed absent; no effect modelled" in lines
-
-
-def test_a_note_starting_with_an_initialism_or_a_figure_is_left_alone():
+def test_a_note_about_the_answer_is_capitalised_and_stands_alone():
     lines = gui.format_result({
         "drug": "sertraline", "verdict": "feasible", "reason": None, "frontier": [],
-        "notes": ["MAO inhibition assumed near-complete", "74% MAO-A occupancy"]})
-    assert "    MAO inhibition assumed near-complete" in lines
-    assert "    74% MAO-A occupancy" in lines
+        "notes": [{"drug": None, "text": "this assumes none of the other drugs you "
+                                         "ticked are given"}]})
+    assert "    This assumes none of the other drugs you ticked are given" in lines
+
+
+def test_a_note_about_a_drug_is_prefixed_with_the_drug(): 
+    lines = gui.format_result({
+        "drug": "sertraline", "verdict": "feasible", "reason": None, "frontier": [],
+        "notes": [{"drug": "st_johns_wort", "text": "blocks so little MAO that it "
+                                                    "barely changes the answer"},
+                  {"drug": "phenelzine", "text": "taken to block MAO almost completely"}]})
+    assert "    St John's wort: blocks so little MAO that it barely changes the answer" in lines
+    assert "    Phenelzine: taken to block MAO almost completely" in lines
 
 
 def test_the_label_footnote_says_what_it_means_without_naming_a_constant():
@@ -168,3 +174,47 @@ def test_the_label_footnote_says_what_it_means_without_naming_a_constant():
     footnote = next(line for line in lines if line.strip().startswith("*"))
     assert "k_i" not in footnote
     assert "extrapolation" in footnote and "label" in footnote
+
+
+# --- nothing the reader cannot use ------------------------------------------------------
+# Model internals and provenance are for the report, not the window. One guard over every
+# rendered line beats remembering it per string.
+JARGON = [r"rho", r"k_i", r"axis", r"bracket\w*", r"occupancy", r"unparameterised",
+          r"efflux", r"representable", r"mapping", r"validity", r"sourced", r"et al",
+          r"feasible", r"agonist", r"SERT", r"5-HT\w*", r"ceilings?", r"regimens?",
+          r"parameter\w*"]
+
+
+def jargon_in(lines):
+    """Whole words only: Sertraline is not the SERT axis."""
+    text = "\n".join(lines)
+    return [w for w in JARGON if re.search(rf"\b{w}\b", text, re.IGNORECASE)]
+
+
+def test_no_rendered_line_uses_model_jargon():
+    blocks = [
+        {"drug": "sertraline", "verdict": "feasible", "reason": None,
+         "frontier": [{"course": 7, "mg_per_day": 223.5, "flag": "beyond_label"},
+                      {"course": "chronic", "mg_per_day": 36.3, "flag": "ok"}],
+         "notes": [{"drug": "phenelzine", "text": "taken to block MAO almost completely"}]},
+        {"drug": "sertraline", "verdict": "no_safe_dose", "reason": None,
+         "frontier": [], "notes": []},
+        {"drug": "sertraline", "verdict": "gated", "reason": None,
+         "frontier": [], "notes": []},
+        {"drug": "sertraline", "verdict": "cannot_assess", "frontier": [], "notes": [],
+         "reason": "bracket(pindolol,autoreceptor,2.78)"},
+        {"drug": "sertraline", "verdict": "cannot_assess", "frontier": [], "notes": [],
+         "reason": "bracket(mdma,releaser,unbounded)"},
+        {"drug": "sertraline", "verdict": "cannot_assess", "frontier": [], "notes": [],
+         "reason": "unknown_drug(tramadol)"},
+        {"drug": "citalopram", "verdict": "cannot_assess", "frontier": [], "notes": [],
+         "reason": "beyond_validity"},
+    ]
+    for block in blocks:
+        found = jargon_in(gui.format_result(block))
+        assert not found, f"{block['verdict']}/{block['reason']}: {found}"
+
+
+def test_a_bad_dose_names_the_drug_as_it_is_written():
+    _, errors = gui.parse_regimen({"venlafaxine_xr": {"dose": "abc", "course": ""}}, {})
+    assert errors == ["Venlafaxine XR: dose must be a number, not 'abc'"]

@@ -46,3 +46,18 @@ test(every_drug_has_a_note, forall(drugs:drug(D, _))) :-
     drugs:note(D, _).
 
 :- end_tests(drugs).
+
+:- begin_tests(drug_notes).
+
+% The notes reach the results view, so they carry no model internals and no provenance:
+% a prescriber cannot act on a citation or on the word "bracketed".
+jargon("rho").          jargon("occupancy").   jargon("bracket").
+jargon("unparameterised"). jargon("efflux").   jargon("sourced").
+jargon("et al").        jargon("agonist").     jargon("SERT").
+jargon("5-HT").         jargon("k_i").         jargon("cannot-assess").
+
+test(notes_carry_no_jargon_or_provenance) :-
+    forall(( note(Drug, Note), jargon(Word), sub_string(Note, _, _, _, Word) ),
+           ( format("~w: ~w contains ~w~n", [Drug, Note, Word]), fail )).
+
+:- end_tests(drug_notes).

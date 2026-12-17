@@ -124,26 +124,26 @@ m_cyp(Name, Phenotypes, Factor) :-
 % Labelling is not decoration: ticking cyproheptadine changes nothing, and a user who
 % cannot see that would reasonably assume it did.
 
-note(citalopram,     "dose and course; SERT occupancy from Meyer et al. 2004").
-note(fluoxetine,     "dose and course; SERT occupancy from Meyer et al. 2004").
-note(sertraline,     "dose and course; SERT occupancy from Meyer et al. 2004").
-note(paroxetine,     "dose and course; SERT occupancy from Meyer et al. 2004").
-note(venlafaxine_xr, "dose and course; SERT occupancy from Meyer et al. 2004").
+note(citalopram,     "dose and course are both used").
+note(fluoxetine,     "dose and course are both used").
+note(sertraline,     "dose and course are both used").
+note(paroxetine,     "dose and course are both used").
+note(venlafaxine_xr, "dose and course are both used").
 
-note(phenelzine,      "MAO inhibition assumed near-complete from mechanism, not measured").
-note(tranylcypromine, "MAO inhibition assumed near-complete from mechanism, not measured").
-note(isocarboxazid,   "MAO inhibition assumed near-complete from mechanism, not measured").
-note(moclobemide,     "74% MAO-A occupancy, sourced (Sacher et al. 2011)").
-note(st_johns_wort,   "under 5% MAO occupancy, sourced; near-inert here").
-note(linezolid,       "MAO inhibitor, unparameterised; bracketed 0 to 0.99").
-note(methylene_blue,  "MAO inhibitor, unparameterised; bracketed 0 to 0.99").
+note(phenelzine,      "taken to block MAO almost completely").
+note(tranylcypromine, "taken to block MAO almost completely").
+note(isocarboxazid,   "taken to block MAO almost completely").
+note(moclobemide,     "blocks about three quarters of MAO-A").
+note(st_johns_wort,   "blocks so little MAO that it barely changes the answer").
+note(linezolid,       "blocks MAO by an amount no one has measured").
+note(methylene_blue,  "blocks MAO by an amount no one has measured").
 
-note(cyproheptadine, "assumed absent; no effect modelled").
-note(sumatriptan,    "assumed absent; no effect modelled").
-note(buspirone,      "5-HT1A agonist; no effect modelled, agonism gets no credit").
-note(pindolol,       "autoreceptor blockade bracketed 0 to 1").
+note(cyproheptadine, "taken to have no effect here, so ticking it changes nothing").
+note(sumatriptan,    "taken to have no effect here, so ticking it changes nothing").
+note(buspirone,      "stimulates serotonin receptors instead of blocking them, so nothing changes").
+note(pindolol,       "blocks serotonin autoreceptors by an amount no one has measured").
 
-note(mdma,         "releaser efflux bracketed 0 to 800").
-note(fenfluramine, "releaser efflux bracketed 0 to 800").
+note(mdma,         "releases serotonin by an amount no one has measured").
+note(fenfluramine, "releases serotonin by an amount no one has measured").
 
-note(tramadol, "not representable; forces cannot-assess").
+note(tramadol, "this model holds no data for it").
